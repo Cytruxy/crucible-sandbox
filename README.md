@@ -24,7 +24,7 @@ No install is needed. It works offline. With an internet connection it also load
 
 ## Building a car
 
-The quickest way: pick **Ready-made car** or **Sports car** in the Machines tab, set the arrow left or right, and click where it should sit. It comes fuelled and drives off. Settings has a **Car top speed** slider.
+The quickest way: pick **Ready-made car** or **Sports car** in the Machines tab (or **Race track** for a whole toy track with a car on it), set the arrow left or right, and click where it should sit. It comes fuelled and drives off. Settings has a **Car top speed** slider.
 
 To build one by hand, draw a **Chassis**, put **Wheels** under it, and add an **Engine** and a **Fuel tank** touching the frame. Set the engine's arrow left or right before you draw it, and leave one side of the engine open to air. Then pour **Oil** or **Methane** onto the fuel tank. Hover over any car part to see why it is or isn't moving.
 
