@@ -154,7 +154,7 @@ body.hidemenu .mtoggle{background:rgba(8,9,11,.6);backdrop-filter:blur(6px);widt
   <div class="chip-sel" id="selChip" tabindex="0" aria-label="Selected material"></div>
   <div class="ctx" id="dirCard" hidden><span>Arrow</span><div class="seg" id="dirSeg"></div><span>Delay</span><div class="seg" id="delSeg"></div></div>
   <div class="ctx" id="placeCard" hidden><span>Place as</span><div class="seg" id="placeSeg"></div></div>
-  <div class="ctx" id="projCard" hidden><span>Projectile</span><div class="seg" id="projSeg"></div></div>
+  <div class="ctx" id="projCard" hidden><span>Projectile</span><div class="seg" id="projSeg"></div><span>Rate of fire <b class="rofv">1×</b></span><input type="range" class="rof" min="1" max="16" step="1" value="4" style="width:90px" aria-label="Rate of fire"></div>
   <span class="vsep"></span>
   <nav class="tabs" id="tabs" aria-label="Material groups"></nav>
   <span class="vsep"></span>
@@ -177,6 +177,8 @@ body.hidemenu .mtoggle{background:rgba(8,9,11,.6);backdrop-filter:blur(6px);widt
 <div class="fly" id="setFly" aria-label="Settings">
   <p class="lbl" style="margin-top:0">Speed</p>
   <div class="seg" id="speed"></div>
+  <p class="lbl">Rate of fire <b class="rofv">1×</b></p>
+  <input type="range" class="rof" min="1" max="16" step="1" value="4" aria-label="Rate of fire">
   <p class="lbl">Car top speed <b id="csv">4</b></p>
   <input type="range" id="carSpd" min="1" max="10" step="1" value="4" aria-label="Car top speed">
   <p class="lbl">Cell size</p>
@@ -208,7 +210,7 @@ body.hidemenu .mtoggle{background:rgba(8,9,11,.6);backdrop-filter:blur(6px);widt
 'use strict';
 /* ================= World ================= */
 const _vw=Math.max(320,(typeof innerWidth==='number'&&innerWidth)||1280),_vh=Math.max(240,((typeof innerHeight==='number'&&innerHeight)||760)-58);
-const CELLTARGET={large:120000,medium:220000,small:360000,tiny:620000};let CELLSIZE='small';
+const CELLTARGET={large:120000,medium:220000,small:360000,tiny:620000};let CELLSIZE='medium';
 try{const c=localStorage.getItem('crucible.cells');if(CELLTARGET[c])CELLSIZE=c}catch(e){}
 const WORLDF={screen:1,big:2,huge:3};let WORLDSIZE='big';
 try{const w=localStorage.getItem('crucible.world');if(WORLDF[w])WORLDSIZE=w}catch(e){}
@@ -343,9 +345,23 @@ const TRACK=def({name:'Track',state:'solid',color:'#ff7a1a',den:1.2,hard:10,cond
 const BOOST=def({name:'Booster',state:'solid',color:'#ffd21f',den:1.2,hard:10,cond:0.15,desc:'Track that launches any car rolling over it the way its arrow points, well past its normal top speed.'});
 const ARMOR=def({name:'Armor plate',state:'solid',color:'#4b5a3a',den:7.8,hard:45,cond:0.4,desc:'Thick olive-green steel armour. Part of any car it touches, and very hard for projectiles to get through.'});
 const CANNON=def({name:'Cannon',state:'solid',color:'#2f3530',beh:B_CANNON,den:7.8,hard:45,cond:0.4,desc:'Fires an explosive shell out of its arrow side about every second and a half while it is powered by an engine, gear or current. On a vehicle it fires whenever the engine runs.'});
-for(const t of [ARMOR,CANNON,BODY,CHASSIS,WHEEL,ENGINE,STEAMENG,MOTOR,FTANK,WTANK,BATT,LAMP,GEAR,CONV,FAN,PUMP,DRILL,GEN,COIL,HEATER,COOLER])mVeh[t]=1;
-for(const t of [GEAR,CONV,FAN,PUMP,DRILL,GEN,CANNON])mMech[t]=1;
-for(const t of [ENGINE,STEAMENG,MOTOR,CONV,FAN,PUMP,DRILL,BOOST,CANNON])mDirM[t]=1;
+const mWeap=U8(),mWRate=new Uint16Array(MAXM);
+const wMount=(name,color,kind,rate,desc)=>{const t=def({name,state:'solid',color,beh:B_CANNON,den:7,hard:40,cond:0.4,desc:desc+' Fires out of its arrow side while powered by an engine, gear or current; on a vehicle it fires whenever the engine runs.'});mWeap[t]=kind+1;mWRate[t]=rate;return t};
+mWeap[CANNON]=7;mWRate[CANNON]=90;
+const MGUN=wMount('Minigun mount','#3a3f45',7,2,'Spins up a stream of light rounds.');
+const ACAN=wMount('Autocannon mount','#4a4f3a',5,8,'Rapid 20 mm rounds that explode on impact.');
+const RPOD=wMount('Rocket pod','#5a4a3a',4,45,'Launches a pair of rockets that burn, leave smoke and explode.');
+const MTUBE=wMount('Mortar tube','#3f4a3a',3,70,'Lobs a mortar shell high in a steep arc.');
+const RAILM=wMount('Railgun mount','#3a4a5a',8,120,'Fires a railgun slug dead straight through almost anything.');
+const WMOUNTS=[CANNON,MGUN,ACAN,RPOD,MTUBE,RAILM];
+const WRECK=def({name:'Wreckage',state:'solid',color:'#2b2724',den:6,hard:20,cond:0.4,desc:'Burnt, broken vehicle parts. Still holds the vehicle together, but a wrecked engine gives no power and a wrecked wheel gives no grip.'});
+function damagePart(i){const t=type[i];if(!mVeh[t]||t===WRECK)return;
+  if(t===FTANK&&store[i]>0){temp[i]=Math.max(temp[i],500);return}
+  if(mWeap[t]&&rnd()<0.3){const x=i%W,y=(i/W)|0;setCell(i,FIREM,1200);explode(x,y,2,false);return}
+  const T=temp[i];type[i]=WRECK;store[i]=0;life[i]=0;aux[i]=0;flags[i]&=~BURN;temp[i]=Math.max(T,180)}
+for(const t of [WRECK,ARMOR,CANNON,MGUN,ACAN,RPOD,MTUBE,RAILM,BODY,CHASSIS,WHEEL,ENGINE,STEAMENG,MOTOR,FTANK,WTANK,BATT,LAMP,GEAR,CONV,FAN,PUMP,DRILL,GEN,COIL,HEATER,COOLER])mVeh[t]=1;
+for(const t of [GEAR,CONV,FAN,PUMP,DRILL,GEN,...WMOUNTS])mMech[t]=1;
+for(const t of [ENGINE,STEAMENG,MOTOR,CONV,FAN,PUMP,DRILL,BOOST,...WMOUNTS])mDirM[t]=1;
 
 /* ================= Elements ================= */
 const ED=`1 H Hydrogen nm -259 -253 0.00009 d8e6ff
@@ -928,6 +944,7 @@ function explode(cx,cy,power,nuclear){
       if(t===0){if(f>0.45&&rnd()<0.55){setCell(i,FIREM);life[i]=(10+rnd()*25)|0}continue}
       if(mBoom[t]>0){temp[i]=Math.max(temp[i],mBoomT[t]+10);continue}
       const s=power*f*1.6;
+      if(mVeh[t]){if(f>0.3)damagePart(i);if(mHard[type[i]]<s*0.5&&f>0.5&&type[i]!==0){flags[i]|=LOOSE;const inv=d>0?1/d:0;vx[i]+=dx*inv*s*0.5;vy[i]+=dy*inv*s*0.5-0.6}continue}
       if(mHard[t]<s){
         if(f>0.55&&mHard[t]<s*0.35){setCell(i,rnd()<0.6?FIREM:SMOKE);continue}
         if(mStatic[t]&&mState[t]===SOLID)flags[i]|=LOOSE;
@@ -955,7 +972,7 @@ function fission(c){
    plc[p] = last cell index a proton was in (so one accelerator cell boosts it only once). */
 const plc=new Int32Array(PMAX).fill(-1);
 const pm=new Float32Array(PMAX),pcnt=new Int16Array(PMAX),pexp=new Float32Array(PMAX),prk=new Int16Array(PMAX),pkind=new Uint8Array(PMAX);
-const PROJ=[[1,'Light pellet',0,''],[4,'Medium round',0,''],[12,'Heavy slug',0,''],[8,'Mortar shell',5,'mortar'],[6,'Rocket',6,'rocket'],[3,'20 mm autocannon round',1.2,'auto'],[12,'Tank shell',4,''],[2,'Minigun round',0,'mini'],[30,'Railgun slug',0,'rail']];let projKind=1,autoT=0;
+const PROJ=[[1,'Light pellet',0,''],[4,'Medium round',0,''],[12,'Heavy slug',0,''],[8,'Mortar shell',5,'mortar'],[6,'Rocket',6,'rocket'],[3,'20 mm autocannon round',1.2,'auto'],[12,'Tank shell',4,''],[2,'Minigun round',0,'mini'],[30,'Railgun slug',0,'rail']];let projKind=1,autoT=0,autoAcc=0,fireRate=1;try{const v=+localStorage.getItem('crucible.rof');if(v>=0.25&&v<=4)fireRate=v}catch(e){}
 const P_LIFE=260,P_MAX=14,P_BEND=12;
 function emitDir(x,y,kind,vx0,vy0,lf){
   if(pn>=PMAX)return -1;
@@ -1041,7 +1058,7 @@ function projStep(p){
     const c=(y|0)*W+(x|0);if(c===plc[p])continue;plc[p]=c;
     if(npcs.length){for(const nn of npcs){if(npcHit(nn,x,y)){if(pexp[p]>0){explode(x|0,y|0,pexp[p],false);projDone(p,'exploded on a walker');return true}const E=0.5*m*sp*sp;nn.hp-=Math.min(120,E*0.25);const k=Math.min(3,m*sp*0.05)/sp;nn.vx+=vx0*k;nn.vy+=vy0*k-0.3;vx0*=0.6;vy0*=0.6;sx*=0.6;sy*=0.6;sp*=0.6;pcnt[p]++}}}
     const t=type[c];if(t===0)continue;
-    if(pexp[p]>0&&mState[t]!==GAS&&mState[t]!==FIRE){explode(x|0,y|0,pexp[p],false);projDone(p,'exploded on '+M[t].name.toLowerCase());return true}
+    if(pexp[p]>0&&mState[t]!==GAS&&mState[t]!==FIRE){if(mVeh[t])damagePart(c);explode(x|0,y|0,pexp[p],false);projDone(p,'exploded on '+M[t].name.toLowerCase());return true}
     const st=mState[t];let E=0.5*m*sp*sp;
     if(mBoom[t]>0)temp[c]=Math.max(temp[c],mBoomT[t]+20);
     if(st===GAS||st===FIRE){E-=E*0.0008;}
@@ -1064,6 +1081,7 @@ function projStep(p){
       else{
         if(sp>3&&mHard[t]>=8&&rnd()<0.2){x-=sx;y-=sy;if(Math.abs(vx0)>Math.abs(vy0)){vx0=-vx0*0.45;vy0*=0.6}else{vy0=-vy0*0.45;vx0*=0.6}
           px[p]=x;py[p]=y;pvx[p]=vx0;pvy[p]=vy0;plc[p]=-1;return false}
+        if(mVeh[t]&&E>R*0.25)damagePart(c);
         projDone(p,(t===WALL?'stopped at the wall':'stopped in '+M[t].name.toLowerCase())+(pcnt[p]?'':' (it could not get in)'));return true}}
     const k=E>0?Math.sqrt(2*E/m)/sp:0;vx0*=k;vy0*=k;sx*=k;sy*=k;sp*=k;
   }
@@ -1074,8 +1092,8 @@ function fireAim(){const a=mouse.aim;mouse.aim=null;if(!a)return;const q=PROJ[pr
   let dx=mouse.x-a.x0,dy=mouse.y-a.y0,len=Math.hypot(dx,dy);if(len<1){dx=repDir===2?-1:1;dy=0;len=1}
   if(q[3]==='rocket'){const ang=Math.atan2(dy,dx);for(let r=0;r<6;r++){const an=ang+(rnd()-0.5)*0.12,s=2.5+rnd()*0.6;fireShot(a.x0-Math.cos(ang)*r*2,a.y0-Math.sin(ang)*r*2,Math.cos(an)*s,Math.sin(an)*s,projKind)}return}
   const sp=q[3]==='rail'?14:Math.min(q[3]==='mortar'?10:14,2+len*0.12);fireShot(a.x0,a.y0,dx/len*sp,dy/len*sp,projKind)}
-function autoFire(){const a=mouse.aim;if(!a)return;const md=PROJ[projKind][3];if(md!=='auto'&&md!=='mini')return;if(md==='auto'&&(autoT++&3))return;const dx=mouse.x-a.x0,dy=mouse.y-a.y0;if(Math.hypot(dx,dy)<1)return;
-  const n=md==='mini'?2:1;for(let k=0;k<n;k++){const an=Math.atan2(dy,dx)+(rnd()-0.5)*(md==='mini'?0.08:0.03);fireShot(a.x0,a.y0,Math.cos(an)*(md==='mini'?12:13),Math.sin(an)*(md==='mini'?12:13),projKind)}}
+function autoFire(){const a=mouse.aim;if(!a){autoAcc=0;return}const md=PROJ[projKind][3];if(md!=='auto'&&md!=='mini')return;const dx=mouse.x-a.x0,dy=mouse.y-a.y0;if(Math.hypot(dx,dy)<1)return;
+  autoAcc+=fireRate*(md==='mini'?2:0.25);let n=Math.min(12,Math.floor(autoAcc));autoAcc-=n;for(let k=0;k<n;k++){const an=Math.atan2(dy,dx)+(rnd()-0.5)*(md==='mini'?0.08:0.03);fireShot(a.x0,a.y0,Math.cos(an)*(md==='mini'?12:13),Math.sin(an)*(md==='mini'?12:13),projKind)}}
 function aimPath(){const a=mouse.aim;let dx=mouse.x-a.x0,dy=mouse.y-a.y0,len=Math.hypot(dx,dy);if(len<1)return[];const q=PROJ[projKind],rl=q[3]==='rail',sp0=q[3]==='auto'?13:q[3]==='mini'?12:rl?14:Math.min(q[3]==='mortar'?10:14,2+len*0.12),m=q[0];
   let x=a.x0+0.5,y=a.y0+0.5,vx0=dx/len*sp0,vy0=dy/len*sp0;const pts=[[x,y]];
   for(let s=0;s<200;s++){if(!rl)vy0+=0.06;const sp=Math.hypot(vx0,vy0),dr=rl?1:1-0.0012*sp/Math.sqrt(m);vx0*=dr;vy0*=dr;x+=vx0;y+=vy0;pts.push([x,y]);
@@ -1665,10 +1683,13 @@ function behave(i,x,y,t,b){
     case B_CANNON:{
       if(life[i]<=0)return true;life[i]--;
       const d=aux[i]&3,fx=x+DIRX[d],fy=y+DIRY[d];if(fx<0||fy<0||fx>=W||fy>=H)return true;
-      if(type[fy*W+fx]===CANNON)return true;
-      if(++store[i]<90)return true;store[i]=0;
-      const ux=DIRX[d],uy=DIRY[d];fireShot(fx+ux,fy+uy,ux*12,uy*12-(ux?0.7:0),6);
-      for(let k=0;k<3;k++)spawnNear(i,x,y,SMOKE,200,false);
+      if(type[fy*W+fx]===t)return true;
+      if(++store[i]<(mWRate[t]||90)/fireRate)return true;store[i]=0;
+      const ux=DIRX[d],uy=DIRY[d],k=(mWeap[t]||7)-1,md=PROJ[k][3],sx0=fx+ux,sy0=fy+uy;
+      if(md==='mortar')fireShot(sx0,sy0-(ux?1:0),ux*5.5,uy?uy*8:-7.5,k);
+      else if(md==='rocket'){for(let r=0;r<2;r++)fireShot(sx0-ux*r*2,sy0-uy*r*2,ux*2.6+(rnd()-0.5)*0.2,uy*2.6-(ux?0.25:0)+(rnd()-0.5)*0.2,k)}
+      else{const sp=md==='rail'?14:md==='mini'?12:md==='auto'?13:12,spr=md==='mini'?0.08:md==='auto'?0.03:0;const an=Math.atan2(uy,ux)+(rnd()-0.5)*spr;fireShot(sx0,sy0,Math.cos(an)*sp,Math.sin(an)*sp-(ux&&k===6?0.7:0),k)}
+      if(md!=='mini'&&md!=='auto')for(let q=0;q<3;q++)spawnNear(i,x,y,SMOKE,200,false);
       return true}
     case B_GEAR:case B_CONV:case B_FAN:case B_PUMP:case B_DRILL:case B_GEN:{
       if(life[i]<=0)return true;const L=life[i]-1;life[i]=L;if(L>1)mechPush(i,x,y,L-1);
@@ -1713,12 +1734,12 @@ function updateCell(i,x,y,t){
 function heatPass(){
   for(let y=0;y<H;y++){const row=y*W;
     for(let x=0;x<W;x++){const i=row+x,ti=type[i];
-      if(elec[i])elec[i]--;if(ecool[i])ecool[i]--;
+      if(elec[i])elec[i]=elec[i]>2?elec[i]-2:0;if(ecool[i])ecool[i]=ecool[i]>2?ecool[i]-2:0;
       const ki=mK[ti];
-      if(x<W-1){const j=i+1,tj=type[j],c=ki*mK[tj];const dT=temp[j]-temp[i];if(dT>0.05||dT<-0.05){const ci=mCap[ti],cj=mCap[tj];const q=dT*c*ci*cj/(ci+cj);temp[i]+=q/ci;temp[j]-=q/cj}}
-      if(y<H-1){const j=i+W,tj=type[j],c=ki*mK[tj];const dT=temp[j]-temp[i];if(dT>0.05||dT<-0.05){const ci=mCap[ti],cj=mCap[tj];const q=dT*c*ci*cj/(ci+cj);temp[i]+=q/ci;temp[j]-=q/cj}}
-      if(ti===0){temp[i]+=(AMB-temp[i])*0.012}
-      else if(temp[i]>900)temp[i]-=(temp[i]-AMB)*0.0004;
+      if(x<W-1){const j=i+1,tj=type[j],c=ki*mK[tj]*2;const dT=temp[j]-temp[i];if(dT>0.05||dT<-0.05){const ci=mCap[ti],cj=mCap[tj];const q=dT*c*ci*cj/(ci+cj);temp[i]+=q/ci;temp[j]-=q/cj}}
+      if(y<H-1){const j=i+W,tj=type[j],c=ki*mK[tj]*2;const dT=temp[j]-temp[i];if(dT>0.05||dT<-0.05){const ci=mCap[ti],cj=mCap[tj];const q=dT*c*ci*cj/(ci+cj);temp[i]+=q/ci;temp[j]-=q/cj}}
+      if(ti===0){temp[i]+=(AMB-temp[i])*0.024}
+      else if(temp[i]>900)temp[i]-=(temp[i]-AMB)*0.0008;
       if(temp[i]<-273)temp[i]=-273;
     }}
 }
@@ -1902,7 +1923,7 @@ const VCAP=8000;
 const vLab=new Int32Array(N),vTouched=new Int32Array(N),vStk=new Int32Array(VCAP+8),vBuf=new Int32Array(VCAP+8);
 const vV=new Float32Array(N),vF=new Float32Array(N),vY=new Float32Array(N),vStat=new Uint8Array(N),vAtt=new Uint8Array(N);let vTN=0;
 let carSpeed=4;try{const v=+localStorage.getItem('crucible.carspeed');if(v>=1&&v<=10)carSpeed=v}catch(e){}
-const VSTAT=['','driving','','no wheel is resting on the ground','blocked by something too tall to climb','it has no engine or motor','out of fuel: pour oil or methane onto the fuel tank','the engine needs air on at least one side','the motor has no power: put a battery against it','the steam engine needs steam, or a fuel tank and a water tank on the car'];
+const VSTAT=['','driving','','no wheel is resting on the ground','blocked by something too tall to climb','it has no engine or motor','out of fuel: pour oil or methane onto the fuel tank','the engine needs air on at least one side','the motor has no power: put a battery against it','the steam engine needs steam, or a fuel tank and a water tank on the car','wrecked: its engines are destroyed'];
 const vFT=[],vWT=[],vEN=[];
 function vPass(t){return t===0||mState[t]===GAS||mState[t]===FIRE||mState[t]===LIQUID}
 function vTake(list,amt){let got=0;for(const j of list){if(got>=amt)break;const m=Math.min(store[j],amt-got);store[j]-=m;got+=m}return got}
@@ -1916,8 +1937,9 @@ function vShift(c,len,d){
 }
 function vRun(c,len){
   vFT.length=0;vWT.length=0;vEN.length=0;
-  let v=0,f=0,vy=0,thrust=0,trac=0,support=false,liq=0,blocked=false,turbo=0,boost=0;
-  for(let k=0;k<len;k++){const i=vBuf[k],t=type[i];
+  let v=0,f=0,vy=0,thrust=0,trac=0,support=false,liq=0,blocked=false,turbo=0,boost=0,wr=0;
+  for(let k=0;k<len;k++){const i=vBuf[k];if(temp[i]>650)damagePart(i);const t=type[i];
+    if(t===WRECK){wr++;if(temp[i]>200&&rnd()<0.02)spawnNear(i,i%W,(i/W)|0,SMOKE,250,true)}
     if(Math.abs(vV[i])>Math.abs(v)){v=vV[i];f=vF[i]}if(vY[i]>vy)vy=vY[i];
     const b=i+W;
     if(b>=N){support=true;if(t===WHEEL)trac++}
@@ -1926,12 +1948,13 @@ function vRun(c,len){
     if(bh===B_TANK)vFT.push(i);else if(bh===B_WTANK)vWT.push(i);
     else if(bh===B_ENG||bh===B_STEAM||bh===B_MOTOR){vEN.push(i);if(life[i]>0){const d=aux[i]&3,sg=d===2||d===3?-1:1;if(aux[i]&4)turbo=1;thrust+=sg*(bh===B_ENG?((aux[i]&4)?2.2:1):bh===B_STEAM?0.8:0.6)}}
   }
-  if(thrust){for(let k=0;k<len;k++){const i=vBuf[k];if(type[i]===CANNON&&life[i]<20)life[i]=20}}
+  if(thrust){for(let k=0;k<len;k++){const i=vBuf[k];if(mWeap[type[i]]&&life[i]<20)life[i]=20}}
   for(const e of vEN){const bh=mBeh[type[e]];
     if(bh===B_ENG&&store[e]<40&&vFT.length)store[e]+=vTake(vFT,80);
     else if(bh===B_STEAM&&store[e]<40&&vFT.length&&vWT.length){let fa=0,wa=0;for(const j of vFT)fa+=store[j];for(const j of vWT)wa+=store[j];
       if(fa>=20&&wa>=10){vTake(vFT,20);vTake(vWT,10);store[e]+=60;spawnNear(e,e%W,(e/W)|0,STEAM,140,true)}}}
-  if(!support)vy=Math.min(vy+0.18,liq?0.5:4);else vy=0;
+  if(!support)vy=Math.min(vy+0.18,liq?0.5:4);
+  else{if(vy>2.5){const pr=(vy-2.2)*0.2;for(let k=0;k<len;k++){const i=vBuf[k],b=i+W;if(b<N&&vLab[b]!==c&&!vPass(type[b])&&rnd()<pr)damagePart(i)}}vy=0}
   if(trac){v+=thrust*0.05*(carSpeed/4)/(1+len/250);v*=thrust?0.985:0.9}else v*=0.995;
   if(boost)v+=Math.sign(boost)*0.14*(carSpeed/4);
   const VMX=carSpeed*0.4*(turbo?1.7:1),BMX=VMX*2.2;
@@ -1943,18 +1966,19 @@ function vRun(c,len){
   while(f>=1||f<=-1){const dx=f>0?1:-1;
     if(vShift(c,len,dx)){f-=dx;continue}
     if(trac&&vShift(c,len,-W)){if(vShift(c,len,dx)){f-=dx;continue}vShift(c,len,W)}
+    if(Math.abs(v)>1.4){const pr=(Math.abs(v)-1.2)*0.25;for(let k=0;k<len;k++){const i=vBuf[k],j=i+dx;if(j>=0&&j<N&&vLab[j]!==c&&!vPass(type[j])&&rnd()<pr){damagePart(i);temp[j]+=40}}}
     v=0;f=0;blocked=true;break}
   let sc=1;
   if(!trac)sc=3;
-  else if(!thrust){if(!vEN.length)sc=5;else{let hE=0,hM=0,fu=0;for(const e of vEN){const bh=mBeh[type[e]];if(bh===B_ENG){hE=1;fu+=store[e]}else if(bh===B_MOTOR)hM=1}for(const j of vFT)fu+=store[j];sc=hE?(fu>0?7:6):hM?8:9}}
+  else if(!thrust){if(!vEN.length)sc=wr?10:5;else{let hE=0,hM=0,fu=0;for(const e of vEN){const bh=mBeh[type[e]];if(bh===B_ENG){hE=1;fu+=store[e]}else if(bh===B_MOTOR)hM=1}for(const j of vFT)fu+=store[j];sc=hE?(fu>0?7:6):hM?8:9}}
   else if(blocked||Math.abs(v)<0.02)sc=4;
   for(let k=0;k<len;k++){const i=vBuf[k];vV[i]=v;vF[i]=f;vY[i]=vy;stamp[i]=0;vStat[i]=sc}
 }
 function vehicleStep(){
   for(let k=0;k<vTN;k++)vLab[vTouched[k]]=0;vTN=0;
   let nc=0;
-  for(let s=0;s<N;s++){
-    if(type[s]!==WHEEL||vLab[s]||(flags[s]&LOOSE))continue;
+  for(let s=type.indexOf(WHEEL);s!==-1;s=type.indexOf(WHEEL,s+1)){
+    if(vLab[s]||(flags[s]&LOOSE))continue;
     const c=++nc;let sp=0,len=0,big=false;
     vStk[sp++]=s;vLab[s]=c;if(vTN<N)vTouched[vTN++]=s;
     while(sp){const i=vStk[--sp];vBuf[len++]=i;const x=i%W;
@@ -1988,7 +2012,7 @@ function step(){
   for(let y=H-1;y>=0;y--){const row=y*W;
     for(let k=0;k<W;k++){const x=ltr?k:W-1-k,i=row+x,t=type[i];if(t===0||stamp[i]===fs)continue;updateCell(i,x,y,t)}}
   electricity();
-  heatPass();
+  if(frame&1)heatPass();
   updParticles();
   updNPCs();
 }
@@ -2447,7 +2471,7 @@ $('delSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 $('placeSeg').innerHTML=[['auto','Auto'],['block','Blocks'],['grains','Grains']].map(([k,l])=>`<button data-k="${k}" class="${k==='auto'?'on':''}">${l}</button>`).join('');
 $('placeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;placeMode=b.dataset.k;[...$('placeSeg').children].forEach(c=>c.classList.toggle('on',c===b))});
 $('projSeg').innerHTML=[['0','Light'],['1','Medium'],['2','Heavy'],['3','Mortar'],['4','Rockets'],['5','20 mm'],['7','Minigun'],['8','Railgun']].map(([k,l])=>`<button data-k="${k}" class="${k==='1'?'on':''}">${l}</button>`).join('');
-$('projSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;projKind=+b.dataset.k;[...$('projSeg').children].forEach(c=>c.classList.toggle('on',c===b))});
+$('projSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setProj(+b.dataset.k)});
 document.addEventListener('keydown',e=>{
   if(e.target.matches&&e.target.matches('input,textarea'))return;
   if(e.code==='Space'){e.preventDefault();setRunning(!running)}
@@ -2460,7 +2484,7 @@ function selectMat(id){sel={kind:'mat',id};refreshSel()}
 function selectTool(t){sel={kind:'tool',tool:t};refreshSel()}
 function stateName(id){return['empty','solid','powder','liquid','gas','fire','device'][mState[id]]}
 function refreshSel(){
-  document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',sel.kind==='tool'&&b.dataset.tool===sel.tool));
+  document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',sel.kind==='tool'&&b.dataset.tool===sel.tool&&(b.dataset.proj===undefined||+b.dataset.proj===projKind)));
   document.querySelectorAll('.mat[data-id],.el[data-z]').forEach(b=>{const on=sel.kind==='mat'&&(b.dataset.id?+b.dataset.id===sel.id:M[sel.id].el&&M[sel.id].el.z===+b.dataset.z);b.classList.toggle('on',on)});
   const card=$('selCard');
   if(sel.kind==='tool'){const n=TOOLS.find(t=>t[0]===sel.tool)[1];card.innerHTML=`<div class="sw" style="background:var(--panel2);color:var(--ink)">${n[0]}</div><div><h2>${n}</h2><div class="meta">Tool</div></div><p class="notes">${TOOLINFO[sel.tool]}</p>`;
@@ -2521,6 +2545,7 @@ const GROUPS=[
   ['react','Reactive',['Gunpowder','Nitroglycerin','C-4','Thermite','Fuse','Methane','Acid','Hydrofluoric acid','Lye','Rust','Hydrogen','Oxygen','Fluorine','Chlorine','Bromine','Sodium','Potassium','Caesium','Phosphorus','Magnesium','Liquid nitrogen','Liquid oxygen']],
   ['elec','Electronics',['Wire','Battery','Clock','Repeater','NOT gate','Particle accelerator','Lamp','Heat coil','Heater','Cooler','Neon','Argon','Mercury']],
   ['mach','Machines',['@car','@sport','@tank','@tank2','@trackset','Cannon','Armor plate','Track','Booster','Chassis','Body panel','Wheel','Engine','Steam engine','Electric motor','Fuel tank','Water tank','Gear','Conveyor belt','Fan','Pump','Drill','Generator','Battery','Wire','Lamp','Oil','Methane','Water']],
+  ['weap','Weapons',['@w:0','@w:1','@w:2','@w:5','@w:7','@w:8','@w:3','@w:4','@tank','@tank2','Wreckage','Cannon','Minigun mount','Autocannon mount','Rocket pod','Mortar tube','Railgun mount','Armor plate','Gunpowder','C-4','Nitroglycerin','Thermite']],
   ['nuke','Nuclear',['Uranium','Plutonium','Thorium','Radium','Polonium','Radon','Californium','Nuclear waste','Particle accelerator','Antimatter','@neutron','@gamma','Lead','Boron','Cadmium','Carbon','Water']],
   ['life','Life',['@npc','Seed','Tree seed','Dirt','Grass','Water','Plant','Root','Stem','Leaf','Flower','Trunk','Dead plant','Wood','Clone','Void']],
   ['tools','Tools',['@launch','@erase','@heat','@cool','@wind','@spark','@ignite','@npc','@neutron','@gamma']],
@@ -2561,19 +2586,22 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElemen
 /* the bar scrolls sideways with the mouse wheel when it does not fit */
 $('menu').addEventListener('wheel',e=>{const m=$('menu');if(m.scrollWidth>m.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){m.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
 $('menu').addEventListener('scroll',()=>{closeOther('')});
+const WNAMES=['Pellet gun','Rifle','Heavy rifle','Mortar','Rocket salvo','20 mm autocannon','','Minigun','Railgun'];
+function setProj(k){projKind=k;[...$('projSeg').children].forEach(c=>c.classList.toggle('on',+c.dataset.k===k));refreshSel()}
 function matBtn(n){
+  if(n.startsWith('@w:')){const k=+n.slice(3);return `<button class="mat" data-tool="launch" data-proj="${k}"><i style="background:#ffe2a0"></i>${esc(WNAMES[k])}</button>`}
   if(n[0]==='@'){const t=n.slice(1);const name=TOOLS.find(x=>x[0]===t)[1];const col={tank2:'#6b6a3a',tank:'#4b5a3a',launch:'#ffe2a0',trackset:'#ff7a1a',sport:'#d4202a',car:'#a83232',npc:'#e8c27a',neutron:'#82afff',gamma:'#c8ffaa',erase:'#3a3d46',heat:'#ff7a2f',cool:'#7fd0ff',wind:'#cfd8e6',spark:'#fff27a',ignite:'#ffb02e'}[t]||'#999';return `<button class="mat" data-tool="${t}"><i style="background:${col}"></i>${name}</button>`}
   const i=typeof n==='number'?n:nm(n);if(i<0)return'';return `<button class="mat" data-id="${i}"><i style="background:${rgbCss(i)}"></i>${esc(M[i].name)}</button>`;
 }
 function renderPane(){
   const g=GROUPS.find(x=>x[0]===curTab);
   if(curTab==='custom')pane.innerHTML=customHTML();
-  else pane.innerHTML=`<div class="mats">${g[2].map(matBtn).join('')}</div>`+(curTab==='elec'?`<p class="hint">Battery or clock next to wire powers it. A repeater only passes current one way, from its back to the arrow side, after a short delay; chain them to make timers. A NOT gate pulses until its back is powered. Lamps, heat coils, neon and C-4 react to current. A particle accelerator fires a proton out of its arrow side when powered; set its arrow with the direction buttons and line several up, or build a square ring with arrows going round, to speed the beam up.</p>`:curTab==='mach'?`<p class="hint">Quickest: pick Ready-made car, set the arrow left or right, and click where it should sit. Settings has a Car top speed slider from 1 to 10. It comes fuelled and drives off at once; the brush size sets how big it is, and you can build onto it with any solid blocks. To build one by hand, draw a chassis, put wheels under it, and add an engine and a fuel tank that touch the frame. Every part has to touch another part. Set the engine's arrow left or right before you draw it, keep one side of the engine open to air, then pour oil or methane onto the fuel tank. Steam engines run on steam, or on a car with a fuel tank and a water tank. An electric motor with a battery touching it makes an electric car. Engines, steam engines and motors also turn gears, conveyor belts, fans, pumps, drills and generators that touch them, and a generator turns that back into current for wires and lamps.</p>`:curTab==='life'?`<p class="hint">Drop seeds on damp dirt with open sky above. Roots reach down for water, stems grow toward light, leaves and flowers follow, and flowers drop new seeds. Plants wilt without water, light or in heat and frost. Tree seeds grow trunks and a canopy.</p>`:curTab==='nuke'?`<p class="hint">A big lump of plutonium hit with neutrons runs away into a meltdown and blast. Uranium alone stays below critical, as real natural uranium does; layering it with graphite (carbon) slows the neutrons so it heats up. Cadmium and boron soak up neutrons and lead blocks gamma rays.</p>`:'');
+  else pane.innerHTML=`<div class="mats">${g[2].map(matBtn).join('')}</div>`+(curTab==='elec'?`<p class="hint">Battery or clock next to wire powers it. A repeater only passes current one way, from its back to the arrow side, after a short delay; chain them to make timers. A NOT gate pulses until its back is powered. Lamps, heat coils, neon and C-4 react to current. A particle accelerator fires a proton out of its arrow side when powered; set its arrow with the direction buttons and line several up, or build a square ring with arrows going round, to speed the beam up.</p>`:curTab==='weap'?`<p class="hint">Pick a weapon, press where the shot starts and drag toward the target; a longer drag fires faster and the dashed line shows the path. The autocannon and minigun keep firing while you hold the button. The tanks drive and fire on their own. To arm any car, draw a cannon, minigun mount, autocannon mount, rocket pod, mortar tube or railgun mount touching it, with its arrow pointing where it should shoot: it fires whenever the car's engine runs.</p>`:curTab==='mach'?`<p class="hint">Quickest: pick Ready-made car, set the arrow left or right, and click where it should sit. Settings has a Car top speed slider from 1 to 10. It comes fuelled and drives off at once; the brush size sets how big it is, and you can build onto it with any solid blocks. To build one by hand, draw a chassis, put wheels under it, and add an engine and a fuel tank that touch the frame. Every part has to touch another part. Set the engine's arrow left or right before you draw it, keep one side of the engine open to air, then pour oil or methane onto the fuel tank. Steam engines run on steam, or on a car with a fuel tank and a water tank. An electric motor with a battery touching it makes an electric car. Engines, steam engines and motors also turn gears, conveyor belts, fans, pumps, drills and generators that touch them, and a generator turns that back into current for wires and lamps.</p>`:curTab==='life'?`<p class="hint">Drop seeds on damp dirt with open sky above. Roots reach down for water, stems grow toward light, leaves and flowers follow, and flowers drop new seeds. Plants wilt without water, light or in heat and frost. Tree seeds grow trunks and a canopy.</p>`:curTab==='nuke'?`<p class="hint">A big lump of plutonium hit with neutrons runs away into a meltdown and blast. Uranium alone stays below critical, as real natural uranium does; layering it with graphite (carbon) slows the neutrons so it heats up. Cadmium and boron soak up neutrons and lead blocks gamma rays.</p>`:'');
   bindPane();refreshSel();
 }
 function bindPane(){
   pane.querySelectorAll('.mat[data-id]').forEach(b=>b.addEventListener('click',e=>{if(e.target.classList.contains('x'))return;selectMat(+b.dataset.id)}));
-  pane.querySelectorAll('.mat[data-tool]').forEach(b=>b.addEventListener('click',()=>selectTool(b.dataset.tool)));
+  pane.querySelectorAll('.mat[data-tool]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.proj!==undefined)projKind=+b.dataset.proj;selectTool(b.dataset.tool);if(b.dataset.proj!==undefined)setProj(+b.dataset.proj)}));
   if(curTab==='custom')bindCustom();
 }
 function pos(z){
@@ -2638,7 +2666,7 @@ const TIPS={
   ctext:'Type the name of a real substance, or describe a made-up one.'
 };
 const TABTIPS={basics:'Everyday materials such as sand, water, stone, wood, steam and fire.',table:'Opens the full periodic table so you can draw with any of the 118 elements.',
-  react:'Explosives, acids, reactive metals and gases that burn, fizz or blow up.',mach:'Cars and machines: wheels, chassis, engines, steam engines, motors, tanks, gears, conveyors, fans, pumps, drills and generators.',elec:'Wires, batteries, clocks, repeaters, gates, lamps and particle accelerators for building circuits.',
+  react:'Explosives, acids, reactive metals and gases that burn, fizz or blow up.',weap:'Guns, mortars, rockets, the railgun, tanks, cannons, armour and explosives.',mach:'Cars and machines: wheels, chassis, engines, steam engines, motors, tanks, gears, conveyors, fans, pumps, drills and generators.',elec:'Wires, batteries, clocks, repeaters, gates, lamps and particle accelerators for building circuits.',
   nuke:'Radioactive elements, neutrons, gamma rays, shielding and antimatter.',life:'Walkers, seeds, plants and trees, plus clone and void blocks.',custom:'Type a description and the game makes it into a new material.'};
 const SPEEDTIPS={'0.5':'Half speed, for watching reactions closely.','1':'Normal speed.','2':'Runs two ticks each frame.','3':'Runs three ticks each frame. Big scenes may get choppy.'};
 const DIRTIPS=['Points the gate or accelerator to the right.','Points it down.','Points it to the left.','Points it up.'];
@@ -2798,6 +2826,10 @@ $('cellSeg').addEventListener('click',e=>{const b=e.target.closest('[data-c]');i
   if(!confirmCells(b.dataset.c))return;try{localStorage.setItem('crucible.cells',b.dataset.c)}catch(err){}location.reload()});
 function confirmCells(c){const el=$('cellSeg');if(el.dataset.ask===c){delete el.dataset.ask;return true}
   el.dataset.ask=c;[...el.children].forEach(x=>x.classList.toggle('ask',x.dataset.c===c));showTipText(el,'Click again to switch','Changing the cell size restarts the box, so what is in it now will be cleared.');return false}
+/* ---- rate of fire (handheld autocannon and minigun, and every weapon mount) ---- */
+function setRof(v){fireRate=v;const lbl=(v%1?v.toFixed(2).replace(/0$/,''):String(v))+'×';document.querySelectorAll('.rof').forEach(r=>r.value=Math.round(v*4));document.querySelectorAll('.rofv').forEach(b=>b.textContent=lbl);try{localStorage.setItem('crucible.rof',String(v))}catch(e){}}
+document.querySelectorAll('.rof').forEach(r=>r.addEventListener('input',e=>setRof(+e.target.value/4)));
+setRof(fireRate);
 /* ---- car speed ---- */
 $('carSpd').value=carSpeed;$('csv').textContent=carSpeed;
 $('carSpd').addEventListener('input',e=>{carSpeed=+e.target.value;$('csv').textContent=carSpeed;try{localStorage.setItem('crucible.carspeed',String(carSpeed))}catch(err){}});
@@ -2808,7 +2840,7 @@ $('worldSeg').addEventListener('click',e=>{const b=e.target.closest('[data-w]');
   if(el.dataset.ask!==b.dataset.w){el.dataset.ask=b.dataset.w;[...el.children].forEach(x=>x.classList.toggle('ask',x===b));showTipText(el,'Click again to switch','Changing the world size restarts the box, so what is in it now will be cleared.');return}
   try{localStorage.setItem('crucible.world',b.dataset.w)}catch(err){}location.reload()});
 function showTipText(el,h,t){tipEl.innerHTML=`<b>${esc(h)}</b>${esc(t)}`;placeTip(el);tipEl.classList.add('show')}
-const CELLTIPS={large:'Big cells, about 120,000 of them. Runs fastest.',medium:'About 220,000 cells.',small:'About 360,000 small cells for finer detail. The default.',tiny:'About 620,000 tiny cells for the finest detail. Needs a strong computer.'};
+const CELLTIPS={large:'Big cells, about 120,000 of them. Runs fastest.',medium:'About 220,000 cells. The default, a good balance of detail and speed.',small:'About 360,000 small cells for finer detail.',tiny:'About 620,000 tiny cells for the finest detail. Needs a strong computer.'};
 /* ---- zoom controls ---- */
 function updZoomUI(){const l=$('zLvl');if(l)l.textContent=Math.round(ZOOM*100)+'%';const m=$('mini');if(m)m.classList.toggle('show',ZOOM>1.001);if(ZOOM>1.001)drawMini()}
 function zoomCenter(f){zoomAt(f,VX+W/ZOOM/2,VY+H/ZOOM/2)}
@@ -3098,13 +3130,14 @@ function scene(){
 loadCustoms();
 scene();
 renderPane();setBrush(4);setRunning(true);
-let last=performance.now(),fpsAcc=0,fpsN=0,fps=60,statT=0;
+let last=performance.now(),fpsAcc=0,fpsN=0,fps=60,statT=0,slowN=0,autoQDone=false,rSkip=0;
 function loop(now){
-  const dt=now-last;last=now;fpsAcc+=dt;fpsN++;if(fpsAcc>500){fps=Math.round(1000*fpsN/fpsAcc);fpsAcc=0;fpsN=0}
+  const dt=now-last;last=now;fpsAcc+=dt;fpsN++;if(fpsAcc>500){fps=Math.round(1000*fpsN/fpsAcc);fpsAcc=0;fpsN=0;
+    if(quality==='high'&&running&&!autoQDone&&statT>180){if(fps<30){if(++slowN>=3){autoQDone=true;setQuality('fast');const ro=document.getElementById('readout');if(ro)ro.textContent='Switched to Fast graphics to keep it smooth. Settings can switch it back.'}}else slowN=0}}
   applyBrush();autoFire();
   if(running){if(speed<1){acc+=speed;if(acc>=1){acc-=1;step()}}else for(let k=0;k<speed;k++)step()}
-  render();
-  if(++statT%20===0){let c=0;for(let i=0;i<N;i++)if(type[i])c++;$('stats').innerHTML=`<span><b>${fps}</b> fps</span><span><b>${c.toLocaleString()}</b> particles</span><span><b>${npcs.length}</b> walkers</span><span><b>${pn}</b> rays</span>`;if(mouse.in)readout()}
+  if(!(fps<40&&(rSkip^=1)))render();
+  if(++statT%30===0){let c=0;for(let i=0;i<N;i++)if(type[i])c++;$('stats').innerHTML=`<span><b>${fps}</b> fps</span><span><b>${c.toLocaleString()}</b> particles</span><span><b>${npcs.length}</b> walkers</span><span><b>${pn}</b> rays</span>`;if(mouse.in)readout()}
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
