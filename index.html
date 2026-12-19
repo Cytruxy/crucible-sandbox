@@ -335,7 +335,7 @@ const FAN=def({name:'Fan',state:'solid',color:'#7d8f9c',beh:B_FAN,den:3,hard:12,
 const PUMP=def({name:'Pump',state:'solid',color:'#2f7f8a',beh:B_PUMP,den:4,hard:15,desc:'When powered, moves liquid from its back side to the arrow side.'});
 const DRILL=def({name:'Drill',state:'solid',color:'#b0a070',beh:B_DRILL,den:7,hard:30,cond:0.5,desc:'When powered, breaks up the block in front of its arrow into loose grains and pushes them away. Hard metals take longer.'});
 const GEN=def({name:'Generator',state:'solid',color:'#d0a020',beh:B_GEN,den:6,hard:15,desc:'When turned hard by an engine or steam engine (through a few gears at most), sends current into wires and other conductors touching it.'});
-for(const t of [CHASSIS,WHEEL,ENGINE,STEAMENG,MOTOR,FTANK,WTANK,BATT,LAMP])mVeh[t]=1;
+for(const t of [CHASSIS,WHEEL,ENGINE,STEAMENG,MOTOR,FTANK,WTANK,BATT,LAMP,GEAR,CONV,FAN,PUMP,DRILL,GEN,COIL,HEATER,COOLER])mVeh[t]=1;
 for(const t of [GEAR,CONV,FAN,PUMP,DRILL,GEN])mMech[t]=1;
 for(const t of [ENGINE,STEAMENG,MOTOR,CONV,FAN,PUMP,DRILL])mDirM[t]=1;
 
