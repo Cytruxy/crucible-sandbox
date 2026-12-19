@@ -2025,6 +2025,7 @@ const off=mk(W,H),octx=off.getContext('2d'),img=octx.createImageData(W,H),buf=ne
 const soff=mk(W,H),sctx=soff.getContext('2d'),simg=sctx.createImageData(W,H),sbuf=new Uint32Array(simg.data.buffer);
 const goff=mk(W,H),gctx=goff.getContext('2d'),gimg=gctx.createImageData(W,H),gbuf=new Uint32Array(gimg.data.buffer);
 const BS=W*H>150000?1:2,blurC=mk(W*BS,H*BS),bctx=blurC.getContext('2d');
+const g1C=mk(W*BS,H*BS),g1x=g1C.getContext('2d'),g2C=mk(W*BS,H*BS),g2x=g2C.getContext('2d'),shC=mk(W,H),shx=shC.getContext('2d');let rc=0;
 let bgC=mk(4,4),vigC=mk(4,4);
 /* ---- zoom and pan (view rectangle in cells) ---- */
 let ZOOM=1,VX=0,VY=0;const ZMAX=16;
@@ -2107,7 +2108,7 @@ fit();
 /* ---- per-frame drawing ---- */
 const colD=new Uint16Array(W),colL=new Uint16Array(W);
 function render(){
-  const hv=heatView,hi=quality==='high',fr=frame;
+  const hv=heatView,hi=quality==='high',fr=frame;rc++;
   colD.fill(0);colL.fill(0);
   for(let y=0;y<H;y++){const row=y*W;
     for(let x=0;x<W;x++){const i=row+x,t=type[i];
@@ -2196,7 +2197,7 @@ function render(){
   const Z=ZOOM,cw=cv.width,ch=cv.height;
   ctx.setTransform(Z,0,0,Z,-VX*SCX*Z,-VY*SCY*Z);
   // soft drop shadow so things sit in front of the back wall
-  if(hi&&canFilter&&!hv){ctx.save();ctx.filter=`brightness(0) blur(${Math.max(1,SCX*Z*0.7).toFixed(1)}px)`;ctx.globalAlpha=0.5;ctx.imageSmoothingEnabled=true;ctx.drawImage(off,SCX*0.45,SCY*0.8,cw,ch);ctx.restore()}
+  if(hi&&canFilter&&!hv){if((rc&3)===1){shx.clearRect(0,0,W,H);shx.filter='brightness(0) blur(0.7px)';shx.drawImage(off,0,0);shx.filter='none'}ctx.save();ctx.globalAlpha=0.5;ctx.imageSmoothingEnabled=true;ctx.drawImage(shC,SCX*0.45,SCY*0.8,cw,ch);ctx.restore()}
   ctx.imageSmoothingEnabled=false;
   const cellPx=SCX*Z;let drewDet=false;
   if(hi&&!hv&&cellPx>=5){// close-up: textured tiles for the cells in view
@@ -2212,8 +2213,9 @@ function render(){
     lctx.globalCompositeOperation='lighter';lctx.filter='blur(5px)';lctx.globalAlpha=safeMode?0.45:1;lctx.drawImage(goff,0,0,LW,LH);if(!safeMode)lctx.drawImage(goff,0,0,LW,LH);lctx.filter='blur(1.5px)';lctx.globalAlpha=safeMode?0.3:0.7;lctx.drawImage(goff,0,0,LW,LH);lctx.globalAlpha=1;lctx.filter='none';
     ctx.save();ctx.globalCompositeOperation='multiply';ctx.drawImage(litC,0,0,cw,ch);ctx.restore()}
   if(glowing){ctx.save();ctx.globalCompositeOperation='lighter';
-    if(hi&&canFilter){bctx.clearRect(0,0,blurC.width,blurC.height);bctx.filter=`blur(${2.5*BS}px)`;bctx.drawImage(goff,0,0,blurC.width,blurC.height);bctx.filter='none';ctx.globalAlpha=safeMode?0.45:0.9;ctx.drawImage(blurC,0,0,cw,ch);
-      bctx.clearRect(0,0,blurC.width,blurC.height);bctx.filter=`blur(${0.75*BS}px)`;bctx.drawImage(goff,0,0,blurC.width,blurC.height);bctx.filter='none';ctx.globalAlpha=safeMode?0.3:0.55;ctx.drawImage(blurC,0,0,cw,ch)}
+    if(hi&&canFilter){if(rc&1){g1x.clearRect(0,0,g1C.width,g1C.height);g1x.filter=`blur(${2.5*BS}px)`;g1x.drawImage(goff,0,0,g1C.width,g1C.height);g1x.filter='none';
+        g2x.clearRect(0,0,g2C.width,g2C.height);g2x.filter=`blur(${0.75*BS}px)`;g2x.drawImage(goff,0,0,g2C.width,g2C.height);g2x.filter='none'}
+      ctx.globalAlpha=safeMode?0.45:0.9;ctx.drawImage(g1C,0,0,cw,ch);ctx.globalAlpha=safeMode?0.3:0.55;ctx.drawImage(g2C,0,0,cw,ch)}
     else{ctx.globalAlpha=safeMode?0.25:0.45;ctx.drawImage(goff,0,0,cw,ch)}
     ctx.restore()}
   if(safeMode)flashes.length=0;
