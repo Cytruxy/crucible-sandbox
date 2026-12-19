@@ -1,0 +1,47 @@
+# Crucible
+
+A falling-sand physics sandbox that runs in your web browser. Pour powders, liquids and gases into a box, pick any of the 118 elements from a full periodic table, and watch heat, melting, boiling, burning, corrosion, explosions, radioactive decay and chain reactions play out.
+
+## Download and play
+
+1. Open the **[Releases](../../releases/latest)** page and download `Crucible.zip`.
+2. Unzip it anywhere.
+3. Double-click `index.html`. It opens in your browser. Chrome, Edge or Firefox work best.
+
+No install is needed. It works offline. With an internet connection it also loads its nicer fonts.
+
+## What's in it
+
+- **All 118 elements** in solid, liquid and gas forms, with real melting and boiling points.
+- **Everyday materials:** sand, water, lava, wood, oil, acid, explosives, plants and trees that grow.
+- **Electronics:** wires, batteries, clocks, repeaters, NOT gates, lamps and particle accelerators.
+- **Machines and cars:** chassis, wheels, combustion and steam engines, electric motors, fuel and water tanks, gears, conveyor belts, fans, pumps, drills and generators.
+- **Walkers:** little people who walk, swim, flee danger and get hurt.
+- **Real physics mode:** solid blocks fall, float, sink and smash.
+- **Custom materials:** describe a made-up material in your own words and the game builds it.
+- **Seizure safe mode:** turns off flashes and flicker. Find it in the top bar.
+- **Big worlds:** Screen, Big or Huge, with zoom, pan and a mini map.
+
+## Building a car
+
+Draw a **Chassis**, put **Wheels** under it, and add an **Engine** and a **Fuel tank** touching the frame. Set the engine's arrow left or right before you draw it, and leave one side of the engine open to air. Then pour **Oil** or **Methane** onto the fuel tank. Hover over any car part to see why it is or isn't moving.
+
+## Controls
+
+| Action | How |
+|---|---|
+| Draw | Left drag |
+| Erase | Right drag |
+| Straight line | Hold Shift and drag |
+| Zoom | Mouse wheel |
+| Move around when zoomed | Middle drag or arrow keys |
+| Brush size | Shift + wheel, or `[` and `]` |
+| Pause | Space |
+| Undo | Ctrl + Z |
+| Heat view | H |
+| Hide the top bar | M |
+| Turn repeaters, gates and engines | R |
+
+## Note
+
+Looking up real substances by name in the Custom tab only works inside Claude. In the downloaded version, use **Add as described** instead.
