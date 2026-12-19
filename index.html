@@ -1954,7 +1954,7 @@ function vRun(c,len){
     else if(bh===B_STEAM&&store[e]<40&&vFT.length&&vWT.length){let fa=0,wa=0;for(const j of vFT)fa+=store[j];for(const j of vWT)wa+=store[j];
       if(fa>=20&&wa>=10){vTake(vFT,20);vTake(vWT,10);store[e]+=60;spawnNear(e,e%W,(e/W)|0,STEAM,140,true)}}}
   if(!support)vy=Math.min(vy+0.18,liq?0.5:4);
-  else{if(vy>2.5){const pr=(vy-2.2)*0.2;for(let k=0;k<len;k++){const i=vBuf[k],b=i+W;if(b<N&&vLab[b]!==c&&!vPass(type[b])&&rnd()<pr)damagePart(i)}}vy=0}
+  else vy=0;
   if(trac){v+=thrust*0.05*(carSpeed/4)/(1+len/250);v*=thrust?0.985:0.9}else v*=0.995;
   if(boost)v+=Math.sign(boost)*0.14*(carSpeed/4);
   const VMX=carSpeed*0.4*(turbo?1.7:1),BMX=VMX*2.2;
