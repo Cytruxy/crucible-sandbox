@@ -54,3 +54,9 @@ Looking up real substances by name in the Custom tab only works inside Claude. I
 
 ## Pressure and the air cannon
 Place an **Air cannon** (Machines or Weapons tab). The **Compressor** pumps air into the chamber, the **Burst valve** pops open at about 7 atm, and the trapped air fires the **Boulder** out of the barrel. Press **B** for the pressure view.
+
+## Warzone
+Switch **Sandbox / Warzone** in the top bar for a ready-made battlefield: rolling terrain, bunkers, crates and two armies (Red and Blue, four soldiers and one tank each). Take turns: **A / D** walk, **W** jump, hold the mouse to aim at the cursor (farther is stronger) and release to fire, **Enter** ends the turn. Pick a weapon in the panel, or press **Drive tank** to use your tank for the turn. Blue can be the computer or a second player.
+
+## Driving a tank
+Place a **Battle tank** or **Fast tank**, or use **Drive vehicle** and click any vehicle. **← →** drive, **↑ ↓** raise or lower the gun, **F** fires, **Esc** lets go. Zoom in and the view follows you.

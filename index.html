@@ -165,6 +165,7 @@ body.hidemenu .mtoggle{background:rgba(8,9,11,.6);backdrop-filter:blur(6px);widt
   <nav class="tabs" id="tabs" aria-label="Material groups"></nav>
   <span class="vsep"></span>
   <div class="grp">
+    <div class="seg" id="modeSeg" role="group" aria-label="Mode"><button data-mode="sandbox" class="on">Sandbox</button><button data-mode="war">Warzone</button></div>
     <button class="btn" id="play">Pause</button>
     <button class="btn" id="stepb">Step</button>
     <button class="btn" id="undo">Undo</button>
@@ -917,7 +918,7 @@ function plGrass(i,x,y,tc){
 /* ================= Helpers ================= */
 const isEmptyish=t=>t===0;
 function setCell(i,t,T){
-  type[i]=t;store[i]=0;vAtt[i]=0;temp[i]=T===undefined?mSpawnT[t]:T;vx[i]=0;vy[i]=0;life[i]=mLife[t]?mLife[t]+((rnd()*mLife[t]*0.5)|0):0;flags[i]=0;aux[i]=0;
+  type[i]=t;store[i]=0;vAtt[i]=0;pil[i]=0;temp[i]=T===undefined?mSpawnT[t]:T;vx[i]=0;vy[i]=0;life[i]=mLife[t]?mLife[t]+((rnd()*mLife[t]*0.5)|0):0;flags[i]=0;aux[i]=0;
 }
 function changeType(i,t){
   const wasLoose=flags[i]&LOOSE;type[i]=t;life[i]=mLife[t]?mLife[t]+((rnd()*mLife[t]*0.5)|0):0;flags[i]=0;aux[i]=0;
@@ -1099,7 +1100,7 @@ function projStep(p){
   px[p]=x;py[p]=y;pvx[p]=vx0;pvy[p]=vy0;return false;
 }
 function fireShot(x0,y0,vx0,vy0,k){const q=PROJ[k];const p=emitDir(x0+0.5,y0+0.5,3,vx0,vy0,900);if(p>=0){pm[p]=q[0];pcnt[p]=0;pexp[p]=q[2];prk[p]=q[3]==='rocket'?45:0;pkind[p]=k}return p}
-function fireAim(){const a=mouse.aim;mouse.aim=null;if(!a)return;const q=PROJ[projKind];if(q[3]==='auto'||q[3]==='mini')return;
+function fireAim(){const a=mouse.aim;mouse.aim=null;if(!a)return;if(war.on)warPreFire(a);const q=PROJ[projKind];if(q[3]==='auto'||q[3]==='mini')return;
   let dx=mouse.x-a.x0,dy=mouse.y-a.y0,len=Math.hypot(dx,dy);if(len<1){dx=repDir===2?-1:1;dy=0;len=1}
   if(q[3]==='rocket'){const ang=Math.atan2(dy,dx);for(let r=0;r<6;r++){const an=ang+(rnd()-0.5)*0.12,s=2.5+rnd()*0.6;fireShot(a.x0-Math.cos(ang)*r*2,a.y0-Math.sin(ang)*r*2,Math.cos(an)*s,Math.sin(an)*s,projKind)}return}
   const sp=q[3]==='rail'?14:Math.min(q[3]==='mortar'?10:14,2+len*0.12);fireShot(a.x0,a.y0,dx/len*sp,dy/len*sp,projKind)}
@@ -1262,6 +1263,7 @@ function updNPCs(){
       if(n.state==='walk'&&!chestWet&&grounded&&rnd()<0.004){n.state='idle';n.idleT=40+((rnd()*140)|0)}
       if(n.state==='idle'){if(--n.idleT<=0)n.state='walk';if(rnd()<0.012)n.dir=-n.dir}
       let mult=n.state==='flee'?2.1:n.state==='idle'?0:1;
+      if(n.war){mult=warMove(n);n.state='walk';n.fleeT=0}
       if(n.hp<35)mult*=0.6;if(n.cold>0)mult*=0.55;if(n.cough>0)mult*=0.5;if(feetWet&&!chestWet)mult*=0.6;if(chestWet)mult*=0.7;
       if(n.state==='walk'&&n.cough>0&&rnd()<0.05)mult=0;
       const target=n.dir*n.spd*mult;
@@ -1937,13 +1939,13 @@ function eatCell(j){type[j]=0;flags[j]=0;life[j]=0;aux[j]=0;vx[j]=0;vy[j]=0}
 function airAround(x,y){for(let d=0;d<8;d++){const nx=x+DX8[d],ny=y+DY8[d];if(nx<0||ny<0||nx>=W||ny>=H)continue;const t=type[ny*W+nx];if(t===0||mOx[t])return true}return false}
 const VCAP=8000;
 const vLab=new Int32Array(N),vTouched=new Int32Array(N),vStk=new Int32Array(VCAP+8),vBuf=new Int32Array(VCAP+8);
-const vV=new Float32Array(N),vF=new Float32Array(N),vY=new Float32Array(N),vStat=new Uint8Array(N),vAtt=new Uint8Array(N);let vTN=0;
+const vV=new Float32Array(N),vF=new Float32Array(N),vY=new Float32Array(N),vStat=new Uint8Array(N),vAtt=new Uint8Array(N),pil=new Uint8Array(N);let vTN=0;
 let carSpeed=4;try{const v=+localStorage.getItem('crucible.carspeed');if(v>=1&&v<=10)carSpeed=v}catch(e){}
 const VSTAT=['','driving','','no wheel is resting on the ground','blocked by something too tall to climb','it has no engine or motor','out of fuel: pour oil or methane onto the fuel tank','the engine needs air on at least one side','the motor has no power: put a battery against it','the steam engine needs steam, or a fuel tank and a water tank on the car','wrecked: its engines are destroyed'];
 const vFT=[],vWT=[],vEN=[];
 function vPass(t){return t===0||mState[t]===GAS||mState[t]===FIRE||mState[t]===LIQUID}
 function vTake(list,amt){let got=0;for(const j of list){if(got>=amt)break;const m=Math.min(store[j],amt-got);store[j]-=m;got+=m}return got}
-function vMove(k,d,c){const i=vBuf[k],j=i+d;swap(i,j);const at=vAtt[i];vAtt[i]=vAtt[j];vAtt[j]=at;vLab[j]=c;vLab[i]=0;vV[i]=0;vF[i]=0;vY[i]=0;vBuf[k]=j;if(vTN<N)vTouched[vTN++]=j}
+function vMove(k,d,c){const i=vBuf[k],j=i+d;swap(i,j);const at=vAtt[i];vAtt[i]=vAtt[j];vAtt[j]=at;const pq=pil[i];pil[i]=pil[j];pil[j]=pq;vLab[j]=c;vLab[i]=0;vV[i]=0;vF[i]=0;vY[i]=0;vBuf[k]=j;if(vTN<N)vTouched[vTN++]=j}
 function vShift(c,len,d){
   const dx=d===1?1:d===-1?-1:0;
   for(let k=0;k<len;k++){const i=vBuf[k],j=i+d;if(j<0||j>=N)return false;if(dx){const x=i%W+dx;if(x<0||x>=W)return false}
@@ -1965,7 +1967,9 @@ function vRun(c,len){
     if(bh===B_TANK)vFT.push(i);else if(bh===B_WTANK)vWT.push(i);
     else if(bh===B_ENG||bh===B_STEAM||bh===B_MOTOR){vEN.push(i);if(life[i]>0){const d=aux[i]&3,sg=d===2||d===3?-1:1;if(aux[i]&4)turbo=1;thrust+=sg*(bh===B_ENG?((aux[i]&4)?2.2:1):bh===B_STEAM?0.8:0.6)}}
   }
-  if(thrust){for(let k=0;k<len;k++){const i=vBuf[k];if(mWeap[type[i]]&&life[i]<20)life[i]=20}}
+  let pid=0;for(let k=0;k<len;k++){const q=pil[vBuf[k]];if(q>pid)pid=q}
+  if(pid){pilotScan(pid,len);const dr=pid===pilot.id?pilotDrive():0;thrust=dr*Math.max(1,Math.abs(thrust))}
+  else if(thrust){for(let k=0;k<len;k++){const i=vBuf[k];if(mWeap[type[i]]&&life[i]<20)life[i]=20}}
   for(const e of vEN){const bh=mBeh[type[e]];
     if(bh===B_ENG&&store[e]<40&&vFT.length)store[e]+=vTake(vFT,80);
     else if(bh===B_STEAM&&store[e]<40&&vFT.length&&vWT.length){let fa=0,wa=0;for(const j of vFT)fa+=store[j];for(const j of vWT)wa+=store[j];
@@ -2292,6 +2296,8 @@ function render(){
     ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,6.2832);ctx.fill();ctx.restore()}
   if(mouse.in){ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=Math.max(1,SCX*0.35)/Z*Math.min(Z,3);ctx.beginPath();ctx.arc((mouse.x+0.5)*SCX,(mouse.y+0.5)*SCY,Math.max(1.5,(brush-0.5))*SCX,0,6.2832);ctx.stroke()}
   if(mouse.aim){const pts=aimPath();if(pts.length>1){ctx.save();ctx.strokeStyle='rgba(255,226,160,0.85)';ctx.lineWidth=Math.max(1,SCX*0.5);ctx.setLineDash([SCX*2,SCX*2]);ctx.beginPath();ctx.moveTo(pts[0][0]*SCX,pts[0][1]*SCY);for(const q of pts)ctx.lineTo(q[0]*SCX,q[1]*SCY);ctx.stroke();ctx.restore()}}
+  if(war.on)drawWar(ctx);
+  drawPilot(ctx);
   if(mouse.line){const le=lineEnd();ctx.save();ctx.strokeStyle=mouse.lineBtn===2?'rgba(255,90,60,1)':'rgba(127,196,255,1)';ctx.globalAlpha=0.5;ctx.lineCap='round';ctx.lineWidth=Math.max(1,brush*2-1)*SCX;ctx.beginPath();ctx.moveTo((mouse.line.x0+0.5)*SCX,(mouse.line.y0+0.5)*SCY);ctx.lineTo((le[0]+0.5)*SCX,(le[1]+0.5)*SCY);ctx.stroke();ctx.restore()}
   ctx.setTransform(1,0,0,1,0,0);
   if(hi&&!hv)ctx.drawImage(vigC,0,0);
@@ -2368,8 +2374,8 @@ function drawNPC(n){
 /* ================= Input & tools ================= */
 const mouse={x:0,y:0,px:0,py:0,in:false,down:false,btn:0,dx:0,dy:0,started:false};
 let brush=4,overwrite=false,repDir=0,repDel=1,placeMode='auto',sel={kind:'mat',id:SAND};
-const TOOLS=[['aircannon','Air cannon'],['boulder','Boulder'],['launch','Launcher'],['tank','Battle tank'],['tank2','Fast tank'],['trackset','Race track'],['car','Ready-made car'],['sport','Sports car'],['erase','Eraser'],['heat','Heat'],['cool','Cool'],['wind','Wind'],['spark','Spark'],['npc','Walker'],['neutron','Neutrons'],['gamma','Gamma rays'],['ignite','Lighter']];
-const TOOLINFO={aircannon:'Click where the back of the cannon should go: a hard metal barrel with a battery-powered compressor, a burst valve and a boulder inside. The compressor builds pressure until the valve bursts at about 7 atmospheres and the blast fires the boulder out of the barrel the way the arrow points. The brush size sets how big it is.',boulder:'Click to drop a round boulder, as big as the brush. It moves as one solid piece: it falls, rolls and gets shoved by pressure and blasts.',tank2:'Click to drop a fast tank: a lower turret, a longer gun and a turbocharged engine, so it is much quicker than the battle tank. Fuelled and driving the way the arrow points; its cannon fires while the engine runs.',tank:'Click to drop an armoured tank on tracks with its bottom at the pointer, fuelled and driving the way the arrow points. Its cannon fires an explosive shell forward about every second and a half while the engine runs. The brush size sets how big it is.',launch:'Ballistics: press where the shot starts and drag toward the target. A longer drag fires faster, and the dashed line shows the path. Pick the projectile in the top bar: light, medium or heavy rounds that punch through things, a mortar shell that arcs high and explodes, a salvo of six rockets that burn and leave smoke, a 20 mm autocannon or minigun that keeps firing toward the pointer while you hold the button, or a railgun slug that flies dead straight and goes through almost anything. Gravity and air drag bend its path. It slows in water and sand, punches through soft materials, chips through stone, and stops or bounces off hard metals. The bottom bar reports how far it got.',trackset:'Click to build a toy race track starting at the pointer: a start platform with a sports car on it, a steep drop, a strip of boosters, a jump ramp and a landing run. The brush size sets how big it is.',sport:'Click to drop a low red sports car with a big rear engine, already fuelled. It is much faster than the ready-made car and drives the way the arrow points. The brush size sets how big it is.',car:'Click to drop a finished, fuelled car with its bottom at the pointer. It drives the way the arrow points (left or right). The brush size sets how big it is. Build onto it with any solid blocks.',erase:'Removes material and walkers. Right drag also erases.',heat:'Warms everything under the brush.',cool:'Chills everything under the brush.',wind:'Drag to push powders, liquids, gases and walkers.',
+const TOOLS=[['pilot','Drive vehicle'],['aircannon','Air cannon'],['boulder','Boulder'],['launch','Launcher'],['tank','Battle tank'],['tank2','Fast tank'],['trackset','Race track'],['car','Ready-made car'],['sport','Sports car'],['erase','Eraser'],['heat','Heat'],['cool','Cool'],['wind','Wind'],['spark','Spark'],['npc','Walker'],['neutron','Neutrons'],['gamma','Gamma rays'],['ignite','Lighter']];
+const TOOLINFO={pilot:'Click any vehicle to drive it yourself. Left and right arrows drive, up and down raise or lower its gun, F fires, Esc lets go. A tank you place is yours to drive straight away. Zoom in and the view follows you.',aircannon:'Click where the back of the cannon should go: a hard metal barrel with a battery-powered compressor, a burst valve and a boulder inside. The compressor builds pressure until the valve bursts at about 7 atmospheres and the blast fires the boulder out of the barrel the way the arrow points. The brush size sets how big it is.',boulder:'Click to drop a round boulder, as big as the brush. It moves as one solid piece: it falls, rolls and gets shoved by pressure and blasts.',tank2:'Click to drop a fast tank: a lower turret, a longer gun and a turbocharged engine, so it is much quicker than the battle tank. Fuelled and driving the way the arrow points; its cannon fires while the engine runs.',tank:'Click to drop an armoured tank on tracks with its bottom at the pointer, fuelled and driving the way the arrow points. Its cannon fires an explosive shell forward about every second and a half while the engine runs. The brush size sets how big it is.',launch:'Ballistics: press where the shot starts and drag toward the target. A longer drag fires faster, and the dashed line shows the path. Pick the projectile in the top bar: light, medium or heavy rounds that punch through things, a mortar shell that arcs high and explodes, a salvo of six rockets that burn and leave smoke, a 20 mm autocannon or minigun that keeps firing toward the pointer while you hold the button, or a railgun slug that flies dead straight and goes through almost anything. Gravity and air drag bend its path. It slows in water and sand, punches through soft materials, chips through stone, and stops or bounces off hard metals. The bottom bar reports how far it got.',trackset:'Click to build a toy race track starting at the pointer: a start platform with a sports car on it, a steep drop, a strip of boosters, a jump ramp and a landing run. The brush size sets how big it is.',sport:'Click to drop a low red sports car with a big rear engine, already fuelled. It is much faster than the ready-made car and drives the way the arrow points. The brush size sets how big it is.',car:'Click to drop a finished, fuelled car with its bottom at the pointer. It drives the way the arrow points (left or right). The brush size sets how big it is. Build onto it with any solid blocks.',erase:'Removes material and walkers. Right drag also erases.',heat:'Warms everything under the brush.',cool:'Chills everything under the brush.',wind:'Drag to push powders, liquids, gases and walkers.',
  spark:'Sends current into conductors such as wire, metals, salt water and noble gases. Lights flammable things.',npc:'Drops little walkers that wander, swim, climb small steps and get hurt by heat, cold, acid, poison gas, radiation, current and big falls.',
  neutron:'Fires neutrons. They split uranium and plutonium, which release more neutrons. Boron, cadmium and gadolinium soak them up; water and graphite slow them down.',gamma:'Fires gamma rays. Dense materials such as lead stop them; they heat what they hit and hurt walkers.',ignite:'Sets flammable things alight.'};
 function worldFromEvent(e){const r=cv.getBoundingClientRect();return[VX+(e.clientX-r.left)/r.width*W/ZOOM,VY+(e.clientY-r.top)/r.height*H/ZOOM]}
@@ -2381,6 +2387,7 @@ cv.addEventListener('pointerdown',e=>{
   cv.setPointerCapture(e.pointerId);e.preventDefault();
   if(e.pointerType==='touch'){touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touches.size===2){mouse.down=false;pinch=pinchState();pinch.z=ZOOM;return}if(touches.size>2)return}
   if(e.button===1){pan={x:e.clientX,y:e.clientY,vx:VX,vy:VY};cv.style.cursor='grabbing';return}
+  if(war.on&&e.button===0&&!e.altKey){const [x,y]=cellFromEvent(e);mouse.x=mouse.px=x;mouse.y=mouse.py=y;const s=warCanAim()?warActive():null;if(s){mouse.aim={x0:Math.round(s.x),y0:Math.round(s.y-s.h*0.6)};mouse.in=true}mouse.down=false;return}
   pushUndo();const [x,y]=cellFromEvent(e);mouse.x=mouse.px=x;mouse.y=mouse.py=y;
   if(sel.kind==='tool'&&sel.tool==='launch'&&e.button===0){mouse.aim={x0:x,y0:y};mouse.down=false;mouse.in=true;return}
   if(e.shiftKey&&(e.button===0||e.button===2)){mouse.line={x0:x,y0:y};mouse.lineBtn=e.button;mouse.down=false;mouse.in=true;return}
@@ -2394,7 +2401,7 @@ function lineEnd(){const L=mouse.line;let dx=mouse.x-L.x0,dy=mouse.y-L.y0;const 
 function finishLine(){const L=mouse.line;if(!L)return;const [x1,y1]=lineEnd(),erase=L&&mouse.lineBtn===2;mouse.line=null;
   const dist=Math.max(Math.abs(x1-L.x0),Math.abs(y1-L.y0)),n=Math.max(1,Math.ceil(dist/Math.max(1,brush*0.5)));mouse.started=true;
   for(let s=0;s<=n;s++)stampAt(Math.round(L.x0+(x1-L.x0)*s/n),Math.round(L.y0+(y1-L.y0)*s/n),erase);mouse.started=false}
-function endPtr(e){if(mouse.line)finishLine();if(mouse.aim)fireAim();touches.delete(e.pointerId);if(touches.size<2)pinch=null;if(pan&&e.button===1){pan=null;cv.style.cursor=''}if(!pan)mouse.down=false}
+function endPtr(e){if(mouse.line)finishLine();if(mouse.aim){const w=war.on&&warCanAim();fireAim();if(w)warFired()}touches.delete(e.pointerId);if(touches.size<2)pinch=null;if(pan&&e.button===1){pan=null;cv.style.cursor=''}if(!pan)mouse.down=false}
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
 cv.addEventListener('pointercancel',()=>{mouse.down=false});
 cv.addEventListener('pointerleave',()=>{mouse.in=false});
@@ -2414,10 +2421,11 @@ function stampAt(cx,cy,erase){
   if(kind==='tool'&&tool==='car'){if(mouse.started)placeCar(cx,cy);return}
   if(kind==='tool'&&tool==='sport'){if(mouse.started)placeSport(cx,cy);return}
   if(kind==='tool'&&tool==='trackset'){if(mouse.started)placeTrack(cx,cy);return}
-  if(kind==='tool'&&tool==='tank'){if(mouse.started)placeTank(cx,cy,false);return}
+  if(kind==='tool'&&tool==='tank'){if(mouse.started){const id=pilot.next++;if(pilot.next>250)pilot.next=3;placeTank(cx,cy,false,id);pilot.id=id;pilot.elev=8}return}
+  if(kind==='tool'&&tool==='pilot'){if(mouse.started){mouse.started=false;if(!pilotClaim(cx,cy))pilotRelease()}return}
   if(kind==='tool'&&tool==='aircannon'){if(mouse.started)placeAirCannon(cx,cy);return}
   if(kind==='tool'&&tool==='boulder'){if(mouse.started)placeBoulder(cx,cy);return}
-  if(kind==='tool'&&tool==='tank2'){if(mouse.started)placeTank(cx,cy,true);return}
+  if(kind==='tool'&&tool==='tank2'){if(mouse.started){const id=pilot.next++;if(pilot.next>250)pilot.next=3;placeTank(cx,cy,true,id);pilot.id=id;pilot.elev=8}return}
   if(kind==='tool'&&tool==='npc'){if(mouse.started||npcTimer++%14===0)addNPC(cx,cy);return}
   const r=brush-1,r2=(r+0.5)*(r+0.5);
   if(kind==='tool'&&(tool==='neutron'||tool==='gamma')){const n=1+((brush*brush)/12|0);for(let k=0;k<n;k++){const a=rnd()*6.28,d=rnd()*r;emit((cx+Math.cos(a)*d)|0,(cy+Math.sin(a)*d)|0,tool==='neutron'?1:0,tool==='neutron'?1.7:3)}return}
@@ -2471,9 +2479,9 @@ function placeAirCannon(cx,cy){
       else if((k-bk)*(k-bk)+yy*yy<=R*R+R)t=BOULDER;
       const j=put(x,y,t);if(j>=0&&t===COMP)aux[j]=left?2:0}}
 }
-function placeTank(cx,cy,fast){
+function placeTank(cx,cy,fast,pid){
   const s=Math.max(1,Math.round(brush/2)),left=repDir===2||repDir===3,fd=left?-1:1,r=Math.max(1,Math.round(1.1*s));
-  const put=(x,y,t)=>{if(x<1||y<1||x>=W-1||y>=H-1)return-1;const i=y*W+x;if(type[i]===WALL)return-1;setCell(i,t);stamp[i]=fs;return i};
+  const put=(x,y,t)=>{if(x<1||y<1||x>=W-1||y>=H-1)return-1;const i=y*W+x;if(type[i]===WALL)return-1;setCell(i,t);stamp[i]=fs;if(pid)pil[i]=pid;return i};
   const wy=cy-r;
   for(let w=-4;w<=4;w++){const wx=cx+w*Math.round(2.3*s);for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if(dx*dx+dy*dy<=r*r+r)put(wx+dx,wy+dy,WHEEL)}
   const half=11*s,hullT=wy-3*s;
@@ -2632,8 +2640,8 @@ const GROUPS=[
   ['table','Periodic table',null],
   ['react','Reactive',['Gunpowder','Nitroglycerin','C-4','Thermite','Fuse','Methane','Acid','Hydrofluoric acid','Lye','Rust','Hydrogen','Oxygen','Fluorine','Chlorine','Bromine','Sodium','Potassium','Caesium','Phosphorus','Magnesium','Liquid nitrogen','Liquid oxygen']],
   ['elec','Electronics',['Wire','Battery','Clock','Repeater','NOT gate','Particle accelerator','Lamp','Heat coil','Heater','Cooler','Neon','Argon','Mercury']],
-  ['mach','Machines',['@aircannon','@boulder','Compressor','Burst valve','Boulder','@car','@sport','@tank','@tank2','@trackset','Cannon','Armor plate','Track','Booster','Chassis','Body panel','Wheel','Engine','Steam engine','Electric motor','Fuel tank','Water tank','Gear','Conveyor belt','Fan','Pump','Drill','Generator','Battery','Wire','Lamp','Oil','Methane','Water']],
-  ['weap','Weapons',['@w:0','@w:1','@w:2','@w:5','@w:7','@w:8','@w:3','@w:4','@aircannon','@boulder','@tank','@tank2','Wreckage','Cannon','Minigun mount','Autocannon mount','Rocket pod','Mortar tube','Railgun mount','Armor plate','Gunpowder','C-4','Nitroglycerin','Thermite']],
+  ['mach','Machines',['@pilot','@aircannon','@boulder','Compressor','Burst valve','Boulder','@car','@sport','@tank','@tank2','@trackset','Cannon','Armor plate','Track','Booster','Chassis','Body panel','Wheel','Engine','Steam engine','Electric motor','Fuel tank','Water tank','Gear','Conveyor belt','Fan','Pump','Drill','Generator','Battery','Wire','Lamp','Oil','Methane','Water']],
+  ['weap','Weapons',['@pilot','@w:0','@w:1','@w:2','@w:5','@w:7','@w:8','@w:3','@w:4','@aircannon','@boulder','@tank','@tank2','Wreckage','Cannon','Minigun mount','Autocannon mount','Rocket pod','Mortar tube','Railgun mount','Armor plate','Gunpowder','C-4','Nitroglycerin','Thermite']],
   ['nuke','Nuclear',['Uranium','Plutonium','Thorium','Radium','Polonium','Radon','Californium','Nuclear waste','Particle accelerator','Antimatter','@neutron','@gamma','Lead','Boron','Cadmium','Carbon','Water']],
   ['life','Life',['@npc','Seed','Tree seed','Dirt','Grass','Water','Plant','Root','Stem','Leaf','Flower','Trunk','Dead plant','Wood','Clone','Void']],
   ['tools','Tools',['@launch','@erase','@heat','@cool','@wind','@spark','@ignite','@npc','@neutron','@gamma']],
@@ -2678,7 +2686,7 @@ const WNAMES=['Pellet gun','Rifle','Heavy rifle','Mortar','Rocket salvo','20 mm 
 function setProj(k){projKind=k;[...$('projSeg').children].forEach(c=>c.classList.toggle('on',+c.dataset.k===k));refreshSel()}
 function matBtn(n){
   if(n.startsWith('@w:')){const k=+n.slice(3);return `<button class="mat" data-tool="launch" data-proj="${k}"><i style="background:#ffe2a0"></i>${esc(WNAMES[k])}</button>`}
-  if(n[0]==='@'){const t=n.slice(1);const name=TOOLS.find(x=>x[0]===t)[1];const col={aircannon:'#5f7a8c',boulder:'#8a8580',tank2:'#6b6a3a',tank:'#4b5a3a',launch:'#ffe2a0',trackset:'#ff7a1a',sport:'#d4202a',car:'#a83232',npc:'#e8c27a',neutron:'#82afff',gamma:'#c8ffaa',erase:'#3a3d46',heat:'#ff7a2f',cool:'#7fd0ff',wind:'#cfd8e6',spark:'#fff27a',ignite:'#ffb02e'}[t]||'#999';return `<button class="mat" data-tool="${t}"><i style="background:${col}"></i>${name}</button>`}
+  if(n[0]==='@'){const t=n.slice(1);const name=TOOLS.find(x=>x[0]===t)[1];const col={pilot:'#0a84ff',aircannon:'#5f7a8c',boulder:'#8a8580',tank2:'#6b6a3a',tank:'#4b5a3a',launch:'#ffe2a0',trackset:'#ff7a1a',sport:'#d4202a',car:'#a83232',npc:'#e8c27a',neutron:'#82afff',gamma:'#c8ffaa',erase:'#3a3d46',heat:'#ff7a2f',cool:'#7fd0ff',wind:'#cfd8e6',spark:'#fff27a',ignite:'#ffb02e'}[t]||'#999';return `<button class="mat" data-tool="${t}"><i style="background:${col}"></i>${name}</button>`}
   const i=typeof n==='number'?n:nm(n);if(i<0)return'';return `<button class="mat" data-id="${i}"><i style="background:${rgbCss(i)}"></i>${esc(M[i].name)}</button>`;
 }
 function renderPane(){
@@ -3260,6 +3268,165 @@ function scene(){
   // a parked car: pour oil on its red fuel tank to start it
   put2(250,157,272,160,CHASSIS);put2(251,160,255,164,WHEEL);put2(267,160,271,164,WHEEL);put2(254,153,259,157,ENGINE);put2(262,153,268,157,FTANK);
 }
+/* ================= Warzone mode ================= */
+const war={unit:'soldier',on:false,turn:0,idx:[0,0],t:30,phase:'aim',waitT:0,cpu:true,over:'',kinds:[1,3,4,6,2,8],kind:[6,6],think:0,keys:{l:false,r:false}};
+const WTEAM=[{name:'Red',col:'#ff5a4e',shirt:'#c8372d',pants:'#4a2a26'},{name:'Blue',col:'#4ea3ff',shirt:'#2a6fc4',pants:'#22324a'}];
+function warSoldiers(t){return npcs.filter(n=>n.war&&n.team===t)}
+function warAlive(n){return n&&n.state!=='dead'&&n.hp>0&&npcs.includes(n)}
+function warActive(){const L=warSoldiers(war.turn).filter(warAlive);if(!L.length)return null;return L[war.idx[war.turn]%L.length]}
+function warSurface(x){for(let y=2;y<H-2;y++){const t=type[y*W+x];if(t&&(mState[t]===SOLID||mState[t]===POWDER||mState[t]===LIQUID))return y}return H-3}
+function startWarzone(){
+  clearAll();pilot.id=0;war.unit='soldier';war.on=true;war.turn=rnd()<0.5?0:1;war.idx=[0,0];war.t=30;war.phase='aim';war.over='';war.waitT=0;war.think=0;
+  const base=H*0.6,p1=rnd()*6.28,p2=rnd()*6.28,p3=rnd()*6.28,f1=1+rnd()*1.5,f2=3+rnd()*3,f3=8+rnd()*6,mid=rnd()<0.5?1:-1;
+  const hgt=x=>{const u=x/W;let h=base+Math.sin(u*6.283*f1+p1)*H*0.07+Math.sin(u*6.283*f2+p2)*H*0.03+Math.sin(u*6.283*f3+p3)*H*0.008;
+    h+=mid*Math.exp(-((u-0.5)*(u-0.5))/0.012)*H*0.16;
+    const pad=(c)=>Math.exp(-((u-c)*(u-c))/0.004);const fl=Math.max(pad(0.13),pad(0.87));h=h*(1-fl)+base*fl;return Math.round(h)};
+  const tops=new Int32Array(W),wl=Math.round(H*0.86);
+  for(let x=1;x<W-1;x++){const top=Math.max(Math.round(H*0.25),Math.min(H-4,hgt(x)));tops[x]=top;const dd=3+((rnd()*2)|0);
+    for(let y=top;y<H-1;y++){const i=y*W+x;setCell(i,y<top+dd?DIRT:STONE)}}
+  for(let y=wl;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;if(!type[i])setCell(i,WATER)}
+  // bunkers
+  const S=Math.max(1,Math.round(W/420));
+  for(let t=0;t<2;t++){const cx=Math.round(W*(t?0.87:0.13)),gy=tops[cx],bw=14*S,bh=9*S,th=2*S,face=t?-1:1;
+    for(let y=gy-bh;y<gy;y++)for(let x=cx-bw;x<=cx+bw;x++){const edge=y<gy-bh+th||x<cx-bw+th||x>cx+bw-th;const slit=(face>0?x>cx+bw-th:x<cx-bw+th)&&y>gy-bh+th+S&&y<gy-bh+th+4*S;const door=(face>0?x<cx-bw+th:x>cx+bw-th)&&y>=gy-5*S;
+      const i=y*W+x;if(edge&&!slit&&!door)setCell(i,STONE);else setCell(i,0)}
+    for(let k=0;k<3;k++){const sx=cx+face*(bw+8*S+k*7*S),sy=warSurface(sx);for(let y=sy-3*S;y<sy;y++)for(let x=sx;x<sx+3*S;x++)setCell(y*W+x,SAND)}}
+  // crates, fuel drums and trees
+  for(let k=0;k<6;k++){const x=Math.round(W*(0.25+rnd()*0.5)),y=warSurface(x),s=3*S;if(y>=wl-1)continue;
+    const kind=k%3;for(let yy=y-s;yy<y;yy++)for(let xx=x;xx<x+s;xx++)setCell(yy*W+xx,kind===0?WOOD:kind===1?GUNP:WOOD)}
+  for(let k=0;k<5;k++){const x=Math.round(W*(0.2+rnd()*0.6)),y=warSurface(x);if(y<wl-2)setCell((y-1)*W+x,TSEED)}
+  // tanks, one per side, parked until you drive them
+  {const ob=brush,od=repDir;brush=4;for(let t=0;t<2;t++){const x=Math.round(W*(t?0.76:0.24));repDir=t?2:0;placeTank(x,warSurface(x)-2,false,t+1)}brush=ob;repDir=od}
+  // soldiers
+  for(let t=0;t<2;t++)for(let k=0;k<4;k++){const u=t?0.92-k*0.055:0.08+k*0.055,x=Math.round(W*u),y=warSurface(x)-1;
+    const before=npcs.length;addNPC(x,y);const n=npcs[before];if(!n)continue;
+    n.war=true;n.team=t;n.num=k+1;n.shirt=pkHex(WTEAM[t].shirt);n.pants=pkHex(WTEAM[t].pants);n.dir=t?-1:1;n.hp=100}
+  warHud(true);warUpd()}
+function warEndTurn(){if(!war.on||war.over)return;mouse.aim=null;war.keys.l=war.keys.r=false;
+  war.idx[war.turn]++;war.turn^=1;war.unit='soldier';pilot.id=0;war.t=30;war.phase='aim';war.think=0;warCheck();if(warHuman()&&!war.over)setProj(war.kind[war.turn]);warUpd()}
+function warCheck(){const a=warSoldiers(0).filter(warAlive).length,b=warSoldiers(1).filter(warAlive).length;
+  if(!a||!b){war.over=!a&&!b?'Draw':(a?'Red':'Blue')+' wins';war.phase='over';mouse.aim=null}return war.over}
+function warHuman(){return!(war.cpu&&war.turn===1)}
+function warCanAim(){return war.on&&war.unit!=='tank'&&!war.over&&war.phase==='aim'&&warHuman()&&warActive()}
+function warPreFire(a){const s=warActive();if(!s)return;let dx=mouse.x-a.x0,dy=mouse.y-a.y0,l=Math.hypot(dx,dy)||1;a.x0=Math.round(a.x0+dx/l*4);a.y0=Math.round(a.y0+dy/l*4)}
+function warFired(){if(!war.on||war.over)return;war.phase='fired';war.waitT=3.2;warUpd()}
+function warSim(x,y,vx0,vy0,k,tx,ty,me){const q=PROJ[k],rl=q[3]==='rail',m=q[0];let best=1e9;
+  for(let s=0;s<500;s++){if(!rl)vy0+=0.06;const sp=Math.hypot(vx0,vy0),dr=rl?1:1-0.0012*sp/Math.sqrt(m);vx0*=dr;vy0*=dr;
+    const n=Math.max(1,Math.ceil(sp/2));for(let j=0;j<n;j++){x+=vx0/n;y+=vy0/n;const xi=x|0,yi=y|0;if(xi<1||xi>=W-1||yi>=H-1||yi<2)return 1e6;
+      const d=Math.hypot(x-tx,y-ty);if(d<best)best=d;
+      for(const o of me)if(Math.abs(o.x-x)<2&&y>o.y-o.h&&y<o.y+1)return best+60;
+      const t=type[yi*W+xi];if(t&&mState[t]!==GAS&&mState[t]!==FIRE&&!(mState[t]===LIQUID))return d+(d<4?0:d*0.2)}}
+  return best}
+function warCpu(){const s=warActive();if(!s){warEndTurn();return}
+  const foes=warSoldiers(0).filter(warAlive);if(!foes.length){warCheck();warUpd();return}
+  let tg=foes[0],bd=1e9;for(const f of foes){const d=Math.abs(f.x-s.x);if(d<bd){bd=d;tg=f}}
+  const x0=s.x,y0=s.y-s.h*0.6,tx=tg.x,ty=tg.y-2,me=warSoldiers(1).filter(warAlive);let best={c:1e9};
+  for(const k of [6,3]){const mx=PROJ[k][3]==='mortar'?10:14;
+    for(let a=-177;a<=-3;a+=3){const an=a*Math.PI/180,cx=Math.cos(an),cy=Math.sin(an);
+      for(let sp=3;sp<=mx;sp+=0.75){const c=warSim(x0+cx*4,y0+cy*4,cx*sp,cy*sp,k,tx,ty,me);if(c<best.c)best={c,k,an,sp}}}}
+  if(best.c>=1e9)best={c:1e9,k:6,an:tg.x<s.x?-2.6:-0.5,sp:9};
+  else{const b0=best,mx=PROJ[b0.k][3]==='mortar'?10:14;for(let da=-0.03;da<=0.03;da+=0.005)for(let ds=-0.4;ds<=0.4;ds+=0.08){const an=b0.an+da,sp=Math.min(mx,b0.sp+ds),cx=Math.cos(an),cy=Math.sin(an);const c=warSim(x0+cx*4,y0+cy*4,cx*sp,cy*sp,b0.k,tx,ty,me);if(c<best.c)best={c,k:b0.k,an,sp}}}
+  const err=(rnd()-0.5)*0.03,an=best.an+err,sp=best.sp*(1+(rnd()-0.5)*0.02);
+  s.dir=Math.cos(an)<0?-1:1;fireShot(Math.round(x0+Math.cos(an)*4),Math.round(y0+Math.sin(an)*4),Math.cos(an)*sp,Math.sin(an)*sp,best.k);
+  war.kind[1]=best.k;warFired()}
+function warTick(dt){if(!war.on)return;const sec=running?Math.min(0.1,dt/1000)*Math.max(1,speed):0;
+  if(war.over){warUpd();return}
+  if(war.phase==='aim'){
+    if(warCheck()){warUpd();return}
+    if(!warActive()){warEndTurn();return}
+    if(!warHuman()){war.think+=sec;if(war.think>1.2){warCpu()}}
+    else{war.t-=sec;if(war.t<=0)warEndTurn()}}
+  else if(war.phase==='fired'){war.waitT-=sec;if(war.waitT<=0){if(!warCheck())warEndTurn()}}
+  if((statT&7)===0)warUpd()}
+function warMove(n){if(!war.on||war.unit==='tank'||war.over||war.phase!=='aim'||!warHuman()||n!==warActive())return 0;
+  if(war.keys.l&&!war.keys.r){n.dir=-1;return 1}if(war.keys.r&&!war.keys.l){n.dir=1;return 1}return 0}
+function drawWar(ctx){const act=war.phase==='aim'&&!war.over?warActive():null;
+  for(const n of npcs){if(!n.war||!warAlive(n))continue;const x=(n.x)*SCX,y=(n.y-n.h-3)*SCY,w=8*SCX;
+    ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(x-w/2,y,w,1.4*SCY);ctx.fillStyle=WTEAM[n.team].col;ctx.fillRect(x-w/2,y,w*Math.max(0,Math.min(1,n.hp/100)),1.4*SCY);
+    if(n===act){const b=Math.sin(performance.now()/180)*1.2,ty=y-(4+b)*SCY;ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(x-2*SCX,ty);ctx.lineTo(x+2*SCX,ty);ctx.lineTo(x,ty+2.6*SCY);ctx.closePath();ctx.fill()}}}
+let warEl=null;
+function warHud(show){
+  if(!warEl){const st=document.createElement('style');st.textContent=`
+#warHud{position:fixed;left:50%;transform:translateX(-50%);z-index:30;display:none;flex-direction:column;gap:8px;padding:10px 14px;border-radius:16px;background:rgba(28,28,30,.82);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);border:1px solid rgba(255,255,255,.09);box-shadow:0 10px 30px rgba(0,0,0,.4);color:#f5f5f7;font:13px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;min-width:420px;max-width:94vw}
+#warHud.show{display:flex}
+#warHud .wr{display:flex;align-items:center;gap:10px;justify-content:space-between}
+#warHud .tm{display:flex;align-items:center;gap:8px;min-width:120px}#warHud .tm.b{justify-content:flex-end}
+#warHud .dot{width:9px;height:9px;border-radius:50%}
+#warHud .bar{width:70px;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}#warHud .bar i{display:block;height:100%;border-radius:3px}
+#warHud .mid{text-align:center;font-weight:600;letter-spacing:-.01em}#warHud .mid small{display:block;font-weight:400;color:#a1a1a6;font-size:11.5px}
+#warHud .ws{display:flex;gap:4px;flex-wrap:wrap}
+#warHud button{background:rgba(255,255,255,.08);color:#f5f5f7;border:0;border-radius:8px;padding:5px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+#warHud button:hover{background:rgba(255,255,255,.14)}#warHud button.on{background:#0a84ff;color:#fff}
+#warHud .win{font-size:17px;font-weight:700;text-align:center;padding:4px 0}
+#warHud .hint{color:#8e8e93;font-size:11.5px;text-align:center}`;document.head.appendChild(st);
+    warEl=document.createElement('div');warEl.id='warHud';warEl.setAttribute('role','region');warEl.setAttribute('aria-label','Warzone');document.body.appendChild(warEl);
+    warEl.innerHTML=`<div class="wr"><div class="tm"><span class="dot" style="background:${WTEAM[0].col}"></span><b>Red</b><span class="bar"><i id="wb0" style="background:${WTEAM[0].col}"></i></span><span id="wn0"></span></div>
+<div class="mid" id="wmid"></div>
+<div class="tm b"><span id="wn1"></span><span class="bar"><i id="wb1" style="background:${WTEAM[1].col}"></i></span><b>Blue</b><span class="dot" style="background:${WTEAM[1].col}"></span></div></div>
+<div class="win" id="wwin" hidden></div>
+<div class="wr"><div class="ws" id="wws"></div><div class="ws"><button id="wtank">Drive tank</button><button id="wend">End turn</button><button id="wcpu"></button><button id="wnew">New battle</button></div></div>
+<div class="hint" id="whint">A / D walk · W jump · hold the mouse to aim at the cursor (farther is stronger), release to fire · Enter ends the turn · Alt+drag builds</div>`;
+    const ws=warEl.querySelector('#wws');for(const k of war.kinds){const b=document.createElement('button');b.dataset.k=k;b.textContent=PROJ[k][1].replace(' round','').replace(' shell','').replace(' slug','');b.addEventListener('click',()=>{war.kind[war.turn]=k;setProj(k);warUpd()});ws.appendChild(b)}
+    warEl.querySelector('#wend').addEventListener('click',warEndTurn);warEl.querySelector('#wtank').addEventListener('click',()=>{if(war.over||war.phase!=='aim'||!warHuman())return;if(war.unit==='tank'){war.unit='soldier';pilot.id=0}else{const inf=pilot.info[war.turn+1];if(inf&&inf.alive&&frame-inf.f<5){war.unit='tank';pilot.id=war.turn+1;pilot.elev=8}}warUpd()});warEl.querySelector('#wnew').addEventListener('click',startWarzone);
+    warEl.querySelector('#wcpu').addEventListener('click',()=>{war.cpu=!war.cpu;war.think=0;warUpd()})}
+  warEl.classList.toggle('show',!!show);if(show){const hb=document.querySelector('header');warEl.style.top=((hb?hb.getBoundingClientRect().bottom:60)+10)+'px'}}
+function warUpd(){if(!warEl||!war.on)return;
+  for(let t=0;t<2;t++){const L=warSoldiers(t),al=L.filter(warAlive);let hp=0;for(const n of al)hp+=Math.max(0,n.hp);
+    warEl.querySelector('#wb'+t).style.width=Math.round(100*hp/400)+'%';warEl.querySelector('#wn'+t).textContent=al.length}
+  const s=warActive(),T=WTEAM[war.turn];
+  warEl.querySelector('#wmid').innerHTML=war.over?'Battle over':`<span style="color:${T.col}">${T.name}</span> · ${war.unit==='tank'?'Tank':'Soldier '+(s?s.num:'-')}<small>${!warHuman()?'Computer is aiming…':war.phase==='aim'?Math.max(0,Math.ceil(war.t))+'s left':'Shot away…'}</small>`;
+  const wn=warEl.querySelector('#wwin');wn.hidden=!war.over;if(war.over)wn.textContent=war.over;
+  warEl.querySelector('#wcpu').textContent=war.cpu?'Blue: computer':'Blue: player 2';
+  warEl.querySelectorAll('#wws button').forEach(b=>b.classList.toggle('on',+b.dataset.k===war.kind[war.turn]));
+  warEl.querySelector('#wend').disabled=!!war.over;const tb=warEl.querySelector('#wtank');tb.classList.toggle('on',war.unit==='tank');tb.textContent=war.unit==='tank'?'Back to soldier':'Drive tank';
+  warEl.querySelector('#whint').textContent=war.unit==='tank'?'← → drive · ↑ ↓ raise or lower the gun · F fires (ends the turn) · Enter ends the turn':'A / D walk · W jump · hold the mouse to aim at the cursor (farther is stronger), release to fire · Enter ends the turn · Alt+drag builds'}
+function setMode(m){pilot.id=0;document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+  if(m==='war'){startWarzone();selectTool('launch');setProj(war.kind[war.turn])}else{war.on=false;warHud(false);clearAll();scene()}}
+document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+document.addEventListener('keydown',e=>{if(!war.on||pilotOn()||(e.target.matches&&e.target.matches('input,textarea,select'))||e.ctrlKey||e.metaKey)return;const k=e.key;
+  if(k==='a'||k==='A'||k==='ArrowLeft'){war.keys.l=true;e.preventDefault();e.stopImmediatePropagation()}
+  else if(k==='d'||k==='D'||k==='ArrowRight'){war.keys.r=true;e.preventDefault();e.stopImmediatePropagation()}
+  else if(k==='w'||k==='W'||k==='ArrowUp'){e.preventDefault();e.stopImmediatePropagation();const s=warCanAim()?warActive():null;if(s&&s.grounded&&!e.repeat){s.vy=-2.3;s.vx=s.dir*0.9}}
+  else if(k==='Enter'&&warHuman()&&!war.over){warEndTurn()}},true);
+document.addEventListener('keyup',e=>{const k=e.key;if(k==='a'||k==='A'||k==='ArrowLeft')war.keys.l=false;if(k==='d'||k==='D'||k==='ArrowRight')war.keys.r=false},true);
+window.addEventListener('resize',()=>{if(war.on)warHud(true)});
+
+/* ================= Tank pilot (arrow keys) ================= */
+const pilot={id:0,next:3,elev:8,cool:0,info:[]};
+function pilotOn(){return pilot.id&&(!war.on||(war.unit==='tank'&&!war.over&&war.phase==='aim'&&warHuman()))}
+function pilotDrive(){if(!pilotOn())return 0;const k=war.keys;return k.l&&!k.r?-1:k.r&&!k.l?1:0}
+function pilotScan(pid,len){let sx=0,sy=0,face=0,mx=-1,my=0,best=-1e9,k=6;
+  for(let q=0;q<len;q++){const i=vBuf[q],x=i%W,y=(i/W)|0;sx+=x;sy+=y;const t=type[i];
+    if(mWeap[t]){const f=(aux[i]&3)===2?-1:1;if(!face){face=f;k=mWeap[t]-1}const sc=x*face*4-y;if(sc>best){best=sc;mx=x;my=y}}}
+  pilot.info[pid]={alive:true,cx:sx/len,cy:sy/len,mx,my,face:face||1,k,f:frame}}
+function pilotInfo(){const inf=pilot.info[pilot.id];return inf&&inf.alive&&frame-inf.f<5?inf:null}
+function pilotAng(inf){const e=pilot.elev*Math.PI/180;return inf.face>0?-e:Math.PI+e}
+function pilotSpeed(k){const md=PROJ[k][3];return md==='rail'?14:md==='mortar'?9:md==='rocket'?3:12}
+function pilotFire(){const inf=pilotInfo();if(!inf||inf.mx<0||performance.now()<pilot.cool)return;
+  const an=pilotAng(inf),sp=pilotSpeed(inf.k),cx=Math.cos(an),cy=Math.sin(an);
+  fireShot(Math.round(inf.mx+cx*3),Math.round(inf.my+cy*3),cx*sp,cy*sp,inf.k);
+  for(let q=0;q<4;q++){const x=Math.round(inf.mx+cx*2),y=Math.round(inf.my+cy*2);if(x>0&&y>0&&x<W&&y<H&&!type[y*W+x])setCell(y*W+x,SMOKE)}
+  pilot.cool=performance.now()+900;if(war.on)warFired()}
+function pilotClaim(x0,y0){let s=-1;for(let r=0;r<=4&&s<0;r++)for(let dy=-r;dy<=r&&s<0;dy++)for(let dx=-r;dx<=r;dx++){const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H)continue;const i=y*W+x;if(mVeh[type[i]]){s=i;break}}
+  if(s<0)return false;const id=pil[s]>2?pil[s]:pilot.next++;if(pilot.next>250)pilot.next=3;
+  const st=[s],seen=new Set([s]);while(st.length){const i=st.pop();pil[i]=id;const x=i%W;
+    for(const j of [x<W-1?i+1:-1,x>0?i-1:-1,i+W,i-W]){if(j<0||j>=N||seen.has(j))continue;const t=type[j];if(mVeh[t]||(vAtt[j]&&t)){seen.add(j);st.push(j)}}}
+  pilot.id=id;pilot.elev=8;return true}
+function pilotRelease(){if(!pilot.id||pilot.id<3){pilot.id=0;return}const id=pilot.id;for(let i=0;i<N;i++)if(pil[i]===id)pil[i]=0;pilot.id=0}
+function drawPilot(ctx){const inf=pilotOn()?pilotInfo():null;if(!inf||inf.mx<0)return;
+  const an=pilotAng(inf),sp=pilotSpeed(inf.k),rl=PROJ[inf.k][3]==='rail',m=PROJ[inf.k][0];let x=inf.mx+Math.cos(an)*3,y=inf.my+Math.sin(an)*3,vx0=Math.cos(an)*sp,vy0=Math.sin(an)*sp;
+  ctx.save();ctx.strokeStyle='rgba(255,226,160,.8)';ctx.lineWidth=Math.max(1,SCX*0.5);ctx.setLineDash([SCX*2,SCX*2]);ctx.beginPath();ctx.moveTo(x*SCX,y*SCY);
+  for(let s=0;s<45;s++){if(!rl)vy0+=0.06;const v=Math.hypot(vx0,vy0),dr=rl?1:1-0.0012*v/Math.sqrt(m);vx0*=dr;vy0*=dr;x+=vx0;y+=vy0;ctx.lineTo(x*SCX,y*SCY);if(x<0||x>W||y>H)break;const xi=x|0,yi=y|0;if(yi>0&&yi<H&&xi>0&&xi<W){const t=type[yi*W+xi];if(t&&mState[t]!==GAS&&mState[t]!==FIRE)break}}
+  ctx.stroke();ctx.restore();
+  const lx=inf.cx*SCX,ly=(inf.cy-14)*SCY;ctx.save();ctx.font=`600 ${Math.max(10,SCX*3.4)}px -apple-system,system-ui,sans-serif`;ctx.textAlign='center';ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillText('YOU · '+pilot.elev+'°',lx+1,ly+1);ctx.fillStyle='#fff';ctx.fillText('YOU · '+pilot.elev+'°',lx,ly);ctx.restore()}
+function pilotFollow(){const inf=pilotOn()?pilotInfo():null;if(!inf||ZOOM<=1.001)return;const tx=inf.cx-W/ZOOM/2,ty=inf.cy-H/ZOOM/2;VX+=(tx-VX)*0.12;VY+=(ty-VY)*0.12;clampView()}
+document.addEventListener('keydown',e=>{if(!pilotOn()||(e.target.matches&&e.target.matches('input,textarea,select'))||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;let used=true;
+  if(k==='ArrowLeft'||k==='a'||k==='A')war.keys.l=true;else if(k==='ArrowRight'||k==='d'||k==='D')war.keys.r=true;
+  else if(k==='ArrowUp'||k==='w'||k==='W')pilot.elev=Math.min(80,pilot.elev+2);else if(k==='ArrowDown'||k==='s'||k==='S')pilot.elev=Math.max(-10,pilot.elev-2);
+  else if(k==='f'||k==='F'||(k==='Enter'&&!war.on))pilotFire();else if(k==='Escape'&&!war.on)pilotRelease();else used=false;
+  if(used){e.preventDefault();e.stopImmediatePropagation()}},true);
+document.addEventListener('keyup',e=>{const k=e.key;if(k==='ArrowLeft'||k==='a'||k==='A')war.keys.l=false;if(k==='ArrowRight'||k==='d'||k==='D')war.keys.r=false},true);
+
 loadCustoms();
 scene();
 renderPane();setBrush(4);setRunning(true);
@@ -3267,7 +3434,7 @@ let last=performance.now(),fpsAcc=0,fpsN=0,fps=60,statT=0,slowN=0,autoQDone=fals
 function loop(now){
   const dt=now-last;last=now;fpsAcc+=dt;fpsN++;if(fpsAcc>500){fps=Math.round(1000*fpsN/fpsAcc);fpsAcc=0;fpsN=0;
     if(quality==='high'&&running&&!autoQDone&&statT>180){if(fps<30){if(++slowN>=3){autoQDone=true;setQuality('fast');const ro=document.getElementById('readout');if(ro)ro.textContent='Switched to Fast graphics to keep it smooth. Settings can switch it back.'}}else slowN=0}}
-  applyBrush();autoFire();
+  applyBrush();autoFire();warTick(dt);pilotFollow();
   if(running){if(speed<1){acc+=speed;if(acc>=1){acc-=1;step()}}else for(let k=0;k<speed;k++)step()}
   if(!(fps<40&&(rSkip^=1)))render();
   if(++statT%30===0){let c=0;for(let i=0;i<N;i++)if(type[i])c++;$('stats').innerHTML=`<span><b>${fps}</b> fps</span><span><b>${c.toLocaleString()}</b> particles</span><span><b>${npcs.length}</b> walkers</span><span><b>${pn}</b> rays</span>`;if(mouse.in)readout()}
