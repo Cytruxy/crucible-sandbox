@@ -196,6 +196,7 @@ body.hidemenu .mtoggle{background:rgba(8,9,11,.6);backdrop-filter:blur(6px);widt
   <div class="seg" id="qualSeg"></div>
   <div class="row" style="margin-top:10px">
     <button class="btn sm" id="tHeat">Heat view</button>
+    <button class="btn sm" id="tPress">Pressure view</button>
     <button class="btn sm on" id="tGlow">Glow</button>
     <button class="btn sm" id="tOver">Paint over</button>
     <button class="btn sm" id="tFull">Full screen</button>
@@ -227,7 +228,7 @@ const W=Math.max(200,Math.min(5400,Math.round(_vw*_wf/_cs))),H=Math.max(130,Math
 const EMPTY=0,SOLID=1,POWDER=2,LIQUID=3,GAS=4,FIRE=5,SPECIAL=6;
 const LOOSE=1,BURN=2;
 const B_CLONE=1,B_VOID=2,B_FIX=3,B_BATT=4,B_CLOCK=5,B_REP=6,B_NOT=7,B_LAMP=8,B_COIL=9,B_ACC=10;
-const B_ENG=11,B_STEAM=12,B_MOTOR=13,B_GEAR=14,B_CONV=15,B_FAN=16,B_PUMP=17,B_DRILL=18,B_GEN=19,B_TANK=20,B_WTANK=21,B_CANNON=22;
+const B_ENG=11,B_STEAM=12,B_MOTOR=13,B_GEAR=14,B_CONV=15,B_FAN=16,B_PUMP=17,B_DRILL=18,B_GEN=19,B_TANK=20,B_WTANK=21,B_CANNON=22,B_COMP=23,B_VALVE=24;
 const type=new Uint16Array(N),temp=new Float32Array(N).fill(AMB),vx=new Float32Array(N),vy=new Float32Array(N);
 const life=new Int16Array(N),aux=new Uint8Array(N),flags=new Uint8Array(N),shade=new Uint8Array(N),stamp=new Uint8Array(N);
 const elec=new Uint8Array(N),ecool=new Uint8Array(N),store=new Int16Array(N);
@@ -362,13 +363,16 @@ const MTUBE=wMount('Mortar tube','#3f4a3a',3,70,'Lobs a mortar shell high in a s
 const RAILM=wMount('Railgun mount','#3a4a5a',8,120,'Fires a railgun slug dead straight through almost anything.');
 const WMOUNTS=[CANNON,MGUN,ACAN,RPOD,MTUBE,RAILM];
 const WRECK=def({name:'Wreckage',state:'solid',color:'#2b2724',den:6,hard:20,cond:0.4,desc:'Burnt, broken vehicle parts. Still holds the vehicle together, but a wrecked engine gives no power and a wrecked wheel gives no grip.'});
-function damagePart(i){const t=type[i];if(!mVeh[t]||t===WRECK)return;
+function damagePart(i){const t=type[i];if(!mVeh[t]||t===WRECK||t===BOULDER)return;if(t===ARMOR&&rnd()<0.65)return;
   if(t===FTANK&&store[i]>0){temp[i]=Math.max(temp[i],500);return}
   if(mWeap[t]&&rnd()<0.3){const x=i%W,y=(i/W)|0;setCell(i,FIREM,1200);explode(x,y,2,false);return}
   const T=temp[i];type[i]=WRECK;store[i]=0;life[i]=0;aux[i]=0;flags[i]&=~BURN;temp[i]=Math.max(T,180)}
-for(const t of [WRECK,ARMOR,CANNON,MGUN,ACAN,RPOD,MTUBE,RAILM,BODY,CHASSIS,WHEEL,ENGINE,STEAMENG,MOTOR,FTANK,WTANK,BATT,LAMP,GEAR,CONV,FAN,PUMP,DRILL,GEN,COIL,HEATER,COOLER])mVeh[t]=1;
-for(const t of [GEAR,CONV,FAN,PUMP,DRILL,GEN,...WMOUNTS])mMech[t]=1;
-for(const t of [ENGINE,STEAMENG,MOTOR,CONV,FAN,PUMP,DRILL,BOOST,...WMOUNTS])mDirM[t]=1;
+const BOULDER=def({name:'Boulder',state:'solid',color:'#8a8580',den:3,hard:25,cond:0.3,cap:0.9,desc:'A solid lump of rock that moves as one piece. It falls, rolls, and gets shoved by pressure, so a blast of compressed gas behind it fires it like a cannonball that smashes softer things it hits.'});
+const COMP=def({name:'Compressor',state:'solid',color:'#5f7a8c',beh:B_COMP,den:5,hard:25,cond:0.4,desc:'Pumps air out of its arrow side while it is powered by current, a gear or an engine, building pressure in a closed space.'});
+const VALVE=def({name:'Burst valve',state:'solid',color:'#c9c2a0',beh:B_VALVE,den:2,hard:8,desc:'Holds back pressure until it reaches about 7 atmospheres, then bursts open all at once.'});
+for(const t of [BOULDER,WRECK,ARMOR,CANNON,MGUN,ACAN,RPOD,MTUBE,RAILM,BODY,CHASSIS,WHEEL,ENGINE,STEAMENG,MOTOR,FTANK,WTANK,BATT,LAMP,GEAR,CONV,FAN,PUMP,DRILL,GEN,COIL,HEATER,COOLER])mVeh[t]=1;
+for(const t of [GEAR,CONV,FAN,PUMP,DRILL,GEN,COMP,...WMOUNTS])mMech[t]=1;
+for(const t of [ENGINE,STEAMENG,MOTOR,CONV,FAN,PUMP,DRILL,BOOST,COMP,...WMOUNTS])mDirM[t]=1;
 
 /* ================= Elements ================= */
 const ED=`1 H Hydrogen nm -259 -253 0.00009 d8e6ff
@@ -943,15 +947,15 @@ function explode(cx,cy,power,nuclear){
   if(boomBudget<=0){const i=cy*W+cx;temp[i]+=power*150;return}
   boomBudget--;
   const r=Math.min(46,(power*2.3)|0)+2,r2=r*r;
-  flashes.push({x:cx,y:cy,r,t:0,n:!!nuclear});
+  flashes.push({x:cx,y:cy,r,t:0,n:!!nuclear});pBox(cx-r,cy-r);pBox(cx+r,cy+r);
   for(let dy=-r;dy<=r;dy++){const y=cy+dy;if(y<0||y>=H)continue;
     for(let dx=-r;dx<=r;dx++){const x=cx+dx;if(x<0||x>=W)continue;const d2=dx*dx+dy*dy;if(d2>r2)continue;
-      const i=y*W+x,t=type[i],d=Math.sqrt(d2),f=1-d/r;
+      const i=y*W+x,t=type[i],d=Math.sqrt(d2),f=1-d/r;if(pPass(t))PR[i]+=power*0.4*f;
       temp[i]=Math.min(9000,temp[i]+power*110*f);
       if(t===0){if(f>0.45&&rnd()<0.55){setCell(i,FIREM);life[i]=(10+rnd()*25)|0}continue}
       if(mBoom[t]>0){temp[i]=Math.max(temp[i],mBoomT[t]+10);continue}
       const s=power*f*1.6;
-      if(mVeh[t]){if(f>0.3)damagePart(i);if(mHard[type[i]]<s*0.5&&f>0.5&&type[i]!==0){flags[i]|=LOOSE;const inv=d>0?1/d:0;vx[i]+=dx*inv*s*0.5;vy[i]+=dy*inv*s*0.5-0.6}continue}
+      if(mVeh[t]){if(f>(t===ARMOR?0.6:0.3))damagePart(i);if(mHard[type[i]]<s*0.5&&f>0.5&&type[i]!==0){flags[i]|=LOOSE;const inv=d>0?1/d:0;vx[i]+=dx*inv*s*0.5;vy[i]+=dy*inv*s*0.5-0.6}continue}
       if(mHard[t]<s){
         if(f>0.55&&mHard[t]<s*0.35){setCell(i,rnd()<0.6?FIREM:SMOKE);continue}
         if(mStatic[t]&&mState[t]===SOLID)flags[i]|=LOOSE;
@@ -1687,12 +1691,17 @@ function behave(i,x,y,t,b){
     case B_WTANK:{
       if(store[i]<6000){const d=(rnd()*4)|0,nx=x+DX8[d],ny=y+DY8[d];if(nx>=0&&ny>=0&&nx<W&&ny<H){const j=ny*W+nx,tb=type[j];if(tb===WATER||tb===SALTW){store[i]+=100;eatCell(j)}}}
       return true}
+    case B_COMP:{if(life[i]<=0)return true;life[i]--;
+      if(life[i]>1)for(let q=0;q<4;q++){const ax=x+DIRX[q],ay=y+DIRY[q];if(ax<0||ay<0||ax>=W||ay>=H)continue;const a=ay*W+ax;if(type[a]===COMP&&life[a]<life[i]-1)life[a]=life[i]-1}
+      const d=aux[i]&3,fx=x+DIRX[d],fy=y+DIRY[d];if(fx<0||fy<0||fx>=W||fy>=H)return true;const j=fy*W+fx;if(pPass(type[j]))addP(j,0.5);return true}
+    case B_VALVE:{for(let d=0;d<4;d++){const nx=x+DIRX[d],ny=y+DIRY[d];if(nx<0||ny<0||nx>=W||ny>=H)continue;const j=ny*W+nx;if(PR[j]>6){burstValve(i,PR[j]);return true}}return true}
     case B_CANNON:{
       if(life[i]<=0)return true;life[i]--;
       const d=aux[i]&3,fx=x+DIRX[d],fy=y+DIRY[d];if(fx<0||fy<0||fx>=W||fy>=H)return true;
       if(type[fy*W+fx]===t)return true;
       if(++store[i]<(mWRate[t]||90)/fireRate)return true;store[i]=0;
       const ux=DIRX[d],uy=DIRY[d],k=(mWeap[t]||7)-1,md=PROJ[k][3],sx0=fx+ux,sy0=fy+uy;
+      for(let q=0;q<7;q++){const qx=fx+ux*q,qy=fy+uy*q;if(qx<0||qy<0||qx>=W||qy>=H)return true;const tq=type[qy*W+qx];if(tq&&!mVeh[tq]&&mState[tq]!==GAS&&mState[tq]!==FIRE&&mState[tq]!==LIQUID){store[i]=0;return true}}
       if(md==='mortar')fireShot(sx0,sy0-(ux?1:0),ux*5.5,uy?uy*8:-7.5,k);
       else if(md==='rocket'){for(let r=0;r<2;r++)fireShot(sx0-ux*r*2,sy0-uy*r*2,ux*2.6+(rnd()-0.5)*0.2,uy*2.6-(ux?0.25:0)+(rnd()-0.5)*0.2,k)}
       else{const sp=md==='rail'?14:md==='mini'?12:md==='auto'?13:12,spr=md==='mini'?0.08:md==='auto'?0.03:0;const an=Math.atan2(uy,ux)+(rnd()-0.5)*spr;fireShot(sx0,sy0,Math.cos(an)*sp,Math.sin(an)*sp-(ux&&k===6?0.7:0),k)}
@@ -1722,7 +1731,7 @@ function behave(i,x,y,t,b){
 }
 function updateCell(i,x,y,t){
   const T=temp[i];
-  if(T>mUpT[t]&&rnd()<0.25){const u=mUp[t];if(u>=0){changeType(i,u);return}}
+  if(T>mUpT[t]&&rnd()<0.25){const u=mUp[t];if(u>=0){if(mState[u]===GAS&&mState[t]!==GAS)addP(i,2);changeType(i,u);return}}
   else if(T<mDnT[t]&&rnd()<0.25){const u=mDn[t];if(u>=0){changeType(i,u);return}}
   if(mBoom[t]>0&&(T>mBoomT[t]||((flags[i]&BURN)&&!mBurnSafe[t]))){detonate(i,x,y,t);return}
   if(mRad[t]>0){if(radio(i,x,y,t))return;t=type[i]}
@@ -1944,8 +1953,9 @@ function vShift(c,len,d){
 }
 function vRun(c,len){
   vFT.length=0;vWT.length=0;vEN.length=0;
-  let v=0,f=0,vy=0,thrust=0,trac=0,support=false,liq=0,blocked=false,turbo=0,boost=0,wr=0;
+  let v=0,f=0,vy=0,thrust=0,trac=0,support=false,liq=0,blocked=false,turbo=0,boost=0,wr=0,fx=0,fy=0,mass=0;
   for(let k=0;k<len;k++){const i=vBuf[k];if(temp[i]>650)damagePart(i);const t=type[i];
+    {const xx=i%W;mass+=mDen[t];const mv=vV[i];if(mv>0.3&&xx>1&&vLab[i-1]!==c&&pPass(type[i-1])&&pPass(type[i-2])&&PR[i-2]>0.2)PR[i-1]=Math.max(PR[i-1],PR[i-2]*0.96);else if(mv<-0.3&&xx<W-2&&vLab[i+1]!==c&&pPass(type[i+1])&&pPass(type[i+2])&&PR[i+2]>0.2)PR[i+1]=Math.max(PR[i+1],PR[i+2]*0.96);if(xx>0&&vLab[i-1]!==c&&pPass(type[i-1]))fx+=PR[i-1];if(xx<W-1&&vLab[i+1]!==c&&pPass(type[i+1]))fx-=PR[i+1];if(i>=W&&vLab[i-W]!==c&&pPass(type[i-W]))fy+=PR[i-W];if(i+W<N&&vLab[i+W]!==c&&pPass(type[i+W]))fy-=PR[i+W]}
     if(t===WRECK){wr++;if(temp[i]>200&&rnd()<0.02)spawnNear(i,i%W,(i/W)|0,SMOKE,250,true)}
     if(Math.abs(vV[i])>Math.abs(v)){v=vV[i];f=vF[i]}if(vY[i]>vy)vy=vY[i];
     const b=i+W;
@@ -1960,20 +1970,23 @@ function vRun(c,len){
     if(bh===B_ENG&&store[e]<40&&vFT.length)store[e]+=vTake(vFT,80);
     else if(bh===B_STEAM&&store[e]<40&&vFT.length&&vWT.length){let fa=0,wa=0;for(const j of vFT)fa+=store[j];for(const j of vWT)wa+=store[j];
       if(fa>=20&&wa>=10){vTake(vFT,20);vTake(vWT,10);store[e]+=60;spawnNear(e,e%W,(e/W)|0,STEAM,140,true)}}}
-  if(!support)vy=Math.min(vy+0.18,liq?0.5:4);
-  else vy=0;
-  if(trac){v+=thrust*0.05*(carSpeed/4)/(1+len/250);v*=thrust?0.985:0.9}else v*=0.995;
+  if(!support)vy=Math.min(vy+0.18,liq?0.5:4);else vy=Math.min(0,vy);
+  vy+=fy*10/Math.max(1,mass);if(support&&vy>0)vy=0;if(vy<-8)vy=-8;
+  v+=fx*10/Math.max(1,mass);
+  if(trac){v+=thrust*0.05*(carSpeed/4)/(1+len/250);v*=thrust?0.985:0.9}else v*=support?(vEN.length?0.97:0.99):0.995;
   if(boost)v+=Math.sign(boost)*0.14*(carSpeed/4);
-  const VMX=carSpeed*0.4*(turbo?1.7:1),BMX=VMX*2.2;
-  if(v>BMX)v=BMX;if(v<-BMX)v=-BMX;
-  if(v>VMX)v=Math.max(VMX,v*0.99);if(v<-VMX)v=Math.min(-VMX,v*0.99);if(Math.abs(v)<0.01)v=0;
+  if(vEN.length){const VMX=carSpeed*0.4*(turbo?1.7:1),BMX=VMX*2.2;
+    if(v>BMX)v=BMX;if(v<-BMX)v=-BMX;
+    if(v>VMX)v=Math.max(VMX,v*0.99);if(v<-VMX)v=Math.min(-VMX,v*0.99)}
+  else{if(v>8)v=8;if(v<-8)v=-8}if(Math.abs(v)<0.01)v=0;
   vBuf.subarray(0,len).sort();
   if(vy>0){let n=vy>=1?vy|0:(rnd()<vy?1:0);while(n--){if(!vShift(c,len,W)){vy=0;break}}}
+  else if(vy<0){let n=-vy>=1?(-vy)|0:(rnd()<-vy?1:0);while(n--){if(!vShift(c,len,-W)){vy=0;break}}}
   f+=v;
   while(f>=1||f<=-1){const dx=f>0?1:-1;
     if(vShift(c,len,dx)){f-=dx;continue}
     if(trac&&vShift(c,len,-W)){if(vShift(c,len,dx)){f-=dx;continue}vShift(c,len,W)}
-    if(Math.abs(v)>1.4){const pr=(Math.abs(v)-1.2)*0.25;for(let k=0;k<len;k++){const i=vBuf[k],j=i+dx;if(j>=0&&j<N&&vLab[j]!==c&&!vPass(type[j])&&rnd()<pr){damagePart(i);temp[j]+=40}}}
+    if(Math.abs(v)>3.5){const pr=(Math.abs(v)-3.2)*0.1;for(let k=0;k<len;k++){const i=vBuf[k],j=i+dx;if(j>=0&&j<N&&vLab[j]!==c&&!vPass(type[j])&&rnd()<pr){damagePart(i);temp[j]+=40;const tj=type[j];if(tj!==WALL&&!mVeh[tj]&&mState[tj]!==SPECIAL&&mHard[tj]<Math.abs(v)*(mass/len)*3){flags[j]|=LOOSE;vx[j]+=dx*Math.abs(v)*0.6;vy[j]-=0.6}}}}
     v=0;f=0;blocked=true;break}
   let sc=1;
   if(!trac)sc=3;
@@ -1981,10 +1994,55 @@ function vRun(c,len){
   else if(blocked||Math.abs(v)<0.02)sc=4;
   for(let k=0;k<len;k++){const i=vBuf[k];vV[i]=v;vF[i]=f;vY[i]=vy;stamp[i]=0;vStat[i]=sc}
 }
+/* ================= Pressure =================
+   PR[i] is pressure above the surrounding air (1 unit is about 1 atmosphere), kept in open cells
+   (air, gas, fire and liquid). It spreads through open space but not through solids or powders,
+   so a closed box holds it. Compressors, boiling and blasts add it; it pushes loose material,
+   cars and boulders from high to low pressure. Only the box around nonzero pressure is worked on. */
+const PR=new Float32Array(N),PRb=new Float32Array(N);let pbx0=W,pby0=H,pbx1=-1,pby1=-1,pressView=false;
+function burstValve(s,p){const st=[s],seen=new Set([s]);let n=0;while(st.length&&n<400){const i=st.pop(),x=i%W,y=(i/W)|0;n++;type[i]=0;flags[i]=0;life[i]=0;aux[i]=0;temp[i]=AMB;PR[i]=p;pBox(x,y);if(rnd()<0.3)spawnNear(i,x,y,DUST,AMB,false);
+  for(let d=0;d<4;d++){const nx=x+DIRX[d],ny=y+DIRY[d];if(nx<0||ny<0||nx>=W||ny>=H)continue;const j=ny*W+nx;if(type[j]===VALVE&&!seen.has(j)){seen.add(j);st.push(j)}}}}
+function pPass(t){return t===0||mState[t]===GAS||mState[t]===FIRE||mState[t]===LIQUID}
+function pBox(x,y){x=Math.max(0,Math.min(W-1,x|0));y=Math.max(0,Math.min(H-1,y|0));if(x<pbx0)pbx0=x;if(x>pbx1)pbx1=x;if(y<pby0)pby0=y;if(y>pby1)pby1=y}
+function addP(i,v){PR[i]+=v;pBox(i%W,(i/W)|0)}
+const pcL=new Int32Array(N),pcS=new Int32Array(N),pcC=new Int32Array(4100);let pcId=0;
+function pressureStep(){
+  if(pbx1<0)return;
+  let x0=Math.max(1,pbx0-6),x1=Math.min(W-2,pbx1+6),y0=Math.max(1,pby0-6),y1=Math.min(H-2,pby1+6);
+  const nIt=Math.max(3,Math.min(14,Math.round(80000/((x1-x0+1)*(y1-y0+1)))));
+  for(let it=0;it<nIt;it++){
+    for(let y=y0;y<=y1;y++){const r=y*W;for(let x=x0;x<=x1;x++){const i=r+x;if(!pPass(type[i])){PR[i]=0;continue}
+      const j=i+1;if(pPass(type[j])){const q=(PR[j]-PR[i])*0.22;PR[i]+=q;PR[j]-=q}
+      const k=i+W;if(pPass(type[k])){const q=(PR[k]-PR[i])*0.22;PR[i]+=q;PR[k]-=q}}}
+  }
+  // sealed chambers equalise quickly (pressure acts like a fast wave, not slow seepage)
+  pcId++;
+  for(let y=y0;y<=y1;y++){const r=y*W;for(let x=x0;x<=x1;x++){const s=r+x;if(pcL[s]===pcId||PR[s]<0.05||!pPass(type[s]))continue;
+    let sp=0,n=0,sum=0,big=false,ax0=x,ax1=x,ay0=y,ay1=y;pcS[sp++]=s;pcL[s]=pcId;
+    while(sp){const a=pcS[--sp];pcC[n++]=a;sum+=PR[a];if(n>=4000){big=true;break}const ax=a%W,ay=(a/W)|0;
+      if(ax<ax0)ax0=ax;if(ax>ax1)ax1=ax;if(ay<ay0)ay0=ay;if(ay>ay1)ay1=ay;
+      if(ax<=1||ay<=1||ax>=W-2||ay>=H-2)continue;
+      for(let d=0;d<4;d++){const b=a+(d===0?1:d===1?-1:d===2?W:-W);if(pcL[b]!==pcId&&pPass(type[b])){pcL[b]=pcId;pcS[sp++]=b}}}
+    if(big)continue;
+    const avg=sum/n;for(let k=0;k<n;k++){const a=pcC[k];PR[a]+=(avg-PR[a])*0.6}
+    if(ax0<x0)x0=ax0;if(ax1>x1)x1=ax1;if(ay0<y0)y0=ay0;if(ay1>y1)y1=ay1}}
+  let nx0=W,ny0=H,nx1=-1,ny1=-1;
+  for(let y=y0;y<=y1;y++){const r=y*W;for(let x=x0;x<=x1;x++){const i=r+x,p=PR[i];
+    if(p>0.01||p<-0.01){PR[i]=p*0.9995;if(x<nx0)nx0=x;if(x>nx1)nx1=x;if(y<ny0)ny0=y;if(y>ny1)ny1=y}else if(p!==0)PR[i]=0;
+    const t=type[i];if(t===0)continue;const st=mState[t];
+    if(!(st===GAS||st===LIQUID||st===POWDER||(st===SOLID&&(flags[i]&LOOSE))))continue;
+    const own=pPass(t)?PR[i]:0;
+    const pl=pPass(type[i-1])?PR[i-1]:own,pr=pPass(type[i+1])?PR[i+1]:own,pu=pPass(type[i-W])?PR[i-W]:own,pd=pPass(type[i+W])?PR[i+W]:own;
+    const gx=(pl-pr)*0.5,gy=(pu-pd)*0.5;if(gx<0.03&&gx>-0.03&&gy<0.03&&gy>-0.03)continue;
+    const k=st===GAS?0.8:st===LIQUID?0.3:0.25/Math.sqrt(mDen[t]);
+    vx[i]=Math.max(-8,Math.min(8,vx[i]+gx*k));vy[i]=Math.max(-8,Math.min(8,vy[i]+gy*k));
+  }}
+  if(nx1<0){pbx1=-1;pbx0=W;pby0=H;pby1=-1}else{pbx0=nx0;pbx1=nx1;pby0=ny0;pby1=ny1}
+}
 function vehicleStep(){
   for(let k=0;k<vTN;k++)vLab[vTouched[k]]=0;vTN=0;
   let nc=0;
-  for(let s=type.indexOf(WHEEL);s!==-1;s=type.indexOf(WHEEL,s+1)){
+  for(const seed of [WHEEL,BOULDER])for(let s=type.indexOf(seed);s!==-1;s=type.indexOf(seed,s+1)){
     if(vLab[s]||(flags[s]&LOOSE))continue;
     const c=++nc;let sp=0,len=0,big=false;
     vStk[sp++]=s;vLab[s]=c;if(vTN<N)vTouched[vTN++]=s;
@@ -1996,8 +2054,8 @@ function vehicleStep(){
         vLab[j]=c;if(vTN<N)vTouched[vTN++]=j;vStk[sp++]=j}}
     if(big)continue;
     // carry ordinary solid blocks built onto the car (above its lowest row), unless they rest on outside ground
-    const pl=len;let maxY=0;for(let k=0;k<len;k++){const y=(vBuf[k]/W)|0;if(y>maxY)maxY=y}
-    for(let k=0;k<len&&!big;k++){const i=vBuf[k],x=i%W;
+    const pl=len;let maxY=0,hw=false;for(let k=0;k<len;k++){const y=(vBuf[k]/W)|0;if(y>maxY)maxY=y;if(type[vBuf[k]]===WHEEL)hw=true}
+    for(let k=0;k<len&&!big&&hw;k++){const i=vBuf[k],x=i%W;
       for(let d=0;d<3;d++){if(d===0&&x===W-1)continue;if(d===1&&x===0)continue;const j=d===0?i+1:d===1?i-1:i-W;if(j<0||vLab[j])continue;const tj=type[j];
         if(!tj||mState[tj]!==SOLID||mBeh[tj]||mVeh[tj]||tj===WALL||tj===TRACK||tj===BOOST||(flags[j]&LOOSE)||((j/W)|0)>=maxY)continue;
         if(len>=VCAP){big=true;break}
@@ -2019,6 +2077,7 @@ function step(){
   for(let y=H-1;y>=0;y--){const row=y*W;
     for(let k=0;k<W;k++){const x=ltr?k:W-1-k,i=row+x,t=type[i];if(t===0||stamp[i]===fs)continue;updateCell(i,x,y,t)}}
   electricity();
+  pressureStep();
   if(frame&1)heatPass();
   updParticles();
   updNPCs();
@@ -2195,6 +2254,7 @@ function render(){
     if(k===2||k===3){const sp=Math.hypot(pvx[p],pvy[p]);if(sp>9)c=mix(c,0xffffffff,Math.min(0.8,(sp-9)/6));
       const n=Math.min(4,sp|0);for(let s=1;s<=n;s++){const tx=(px[p]-pvx[p]/sp*s)|0,ty=(py[p]-pvy[p]/sp*s)|0;if(tx>=0&&ty>=0&&tx<W&&ty<H){const j=ty*W+tx;const tc=withA(c,200-s*40);sbuf[j]=tc;gbuf[j]=c}}}
     buf[i]=c;gbuf[i]=c}
+  if(pressView&&pbx1>=0){for(let y=pby0;y<=pby1;y++)for(let x=pbx0;x<=pbx1;x++){const i=y*W+x,p=PR[i];if(p>0.05){const f=Math.min(1,p/8);sbuf[i]=withA(mix(0xffffd040,0xffff40c0,f),Math.min(210,60+p*25))}}}
   for(const n of npcs)drawNPC(n);
   // compose
   ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;if(canFilter)ctx.filter='none';
@@ -2308,8 +2368,8 @@ function drawNPC(n){
 /* ================= Input & tools ================= */
 const mouse={x:0,y:0,px:0,py:0,in:false,down:false,btn:0,dx:0,dy:0,started:false};
 let brush=4,overwrite=false,repDir=0,repDel=1,placeMode='auto',sel={kind:'mat',id:SAND};
-const TOOLS=[['launch','Launcher'],['tank','Battle tank'],['tank2','Fast tank'],['trackset','Race track'],['car','Ready-made car'],['sport','Sports car'],['erase','Eraser'],['heat','Heat'],['cool','Cool'],['wind','Wind'],['spark','Spark'],['npc','Walker'],['neutron','Neutrons'],['gamma','Gamma rays'],['ignite','Lighter']];
-const TOOLINFO={tank2:'Click to drop a fast tank: a lower turret, a longer gun and a turbocharged engine, so it is much quicker than the battle tank. Fuelled and driving the way the arrow points; its cannon fires while the engine runs.',tank:'Click to drop an armoured tank on tracks with its bottom at the pointer, fuelled and driving the way the arrow points. Its cannon fires an explosive shell forward about every second and a half while the engine runs. The brush size sets how big it is.',launch:'Ballistics: press where the shot starts and drag toward the target. A longer drag fires faster, and the dashed line shows the path. Pick the projectile in the top bar: light, medium or heavy rounds that punch through things, a mortar shell that arcs high and explodes, a salvo of six rockets that burn and leave smoke, a 20 mm autocannon or minigun that keeps firing toward the pointer while you hold the button, or a railgun slug that flies dead straight and goes through almost anything. Gravity and air drag bend its path. It slows in water and sand, punches through soft materials, chips through stone, and stops or bounces off hard metals. The bottom bar reports how far it got.',trackset:'Click to build a toy race track starting at the pointer: a start platform with a sports car on it, a steep drop, a strip of boosters, a jump ramp and a landing run. The brush size sets how big it is.',sport:'Click to drop a low red sports car with a big rear engine, already fuelled. It is much faster than the ready-made car and drives the way the arrow points. The brush size sets how big it is.',car:'Click to drop a finished, fuelled car with its bottom at the pointer. It drives the way the arrow points (left or right). The brush size sets how big it is. Build onto it with any solid blocks.',erase:'Removes material and walkers. Right drag also erases.',heat:'Warms everything under the brush.',cool:'Chills everything under the brush.',wind:'Drag to push powders, liquids, gases and walkers.',
+const TOOLS=[['aircannon','Air cannon'],['boulder','Boulder'],['launch','Launcher'],['tank','Battle tank'],['tank2','Fast tank'],['trackset','Race track'],['car','Ready-made car'],['sport','Sports car'],['erase','Eraser'],['heat','Heat'],['cool','Cool'],['wind','Wind'],['spark','Spark'],['npc','Walker'],['neutron','Neutrons'],['gamma','Gamma rays'],['ignite','Lighter']];
+const TOOLINFO={aircannon:'Click where the back of the cannon should go: a hard metal barrel with a battery-powered compressor, a burst valve and a boulder inside. The compressor builds pressure until the valve bursts at about 7 atmospheres and the blast fires the boulder out of the barrel the way the arrow points. The brush size sets how big it is.',boulder:'Click to drop a round boulder, as big as the brush. It moves as one solid piece: it falls, rolls and gets shoved by pressure and blasts.',tank2:'Click to drop a fast tank: a lower turret, a longer gun and a turbocharged engine, so it is much quicker than the battle tank. Fuelled and driving the way the arrow points; its cannon fires while the engine runs.',tank:'Click to drop an armoured tank on tracks with its bottom at the pointer, fuelled and driving the way the arrow points. Its cannon fires an explosive shell forward about every second and a half while the engine runs. The brush size sets how big it is.',launch:'Ballistics: press where the shot starts and drag toward the target. A longer drag fires faster, and the dashed line shows the path. Pick the projectile in the top bar: light, medium or heavy rounds that punch through things, a mortar shell that arcs high and explodes, a salvo of six rockets that burn and leave smoke, a 20 mm autocannon or minigun that keeps firing toward the pointer while you hold the button, or a railgun slug that flies dead straight and goes through almost anything. Gravity and air drag bend its path. It slows in water and sand, punches through soft materials, chips through stone, and stops or bounces off hard metals. The bottom bar reports how far it got.',trackset:'Click to build a toy race track starting at the pointer: a start platform with a sports car on it, a steep drop, a strip of boosters, a jump ramp and a landing run. The brush size sets how big it is.',sport:'Click to drop a low red sports car with a big rear engine, already fuelled. It is much faster than the ready-made car and drives the way the arrow points. The brush size sets how big it is.',car:'Click to drop a finished, fuelled car with its bottom at the pointer. It drives the way the arrow points (left or right). The brush size sets how big it is. Build onto it with any solid blocks.',erase:'Removes material and walkers. Right drag also erases.',heat:'Warms everything under the brush.',cool:'Chills everything under the brush.',wind:'Drag to push powders, liquids, gases and walkers.',
  spark:'Sends current into conductors such as wire, metals, salt water and noble gases. Lights flammable things.',npc:'Drops little walkers that wander, swim, climb small steps and get hurt by heat, cold, acid, poison gas, radiation, current and big falls.',
  neutron:'Fires neutrons. They split uranium and plutonium, which release more neutrons. Boron, cadmium and gadolinium soak them up; water and graphite slow them down.',gamma:'Fires gamma rays. Dense materials such as lead stop them; they heat what they hit and hurt walkers.',ignite:'Sets flammable things alight.'};
 function worldFromEvent(e){const r=cv.getBoundingClientRect();return[VX+(e.clientX-r.left)/r.width*W/ZOOM,VY+(e.clientY-r.top)/r.height*H/ZOOM]}
@@ -2355,6 +2415,8 @@ function stampAt(cx,cy,erase){
   if(kind==='tool'&&tool==='sport'){if(mouse.started)placeSport(cx,cy);return}
   if(kind==='tool'&&tool==='trackset'){if(mouse.started)placeTrack(cx,cy);return}
   if(kind==='tool'&&tool==='tank'){if(mouse.started)placeTank(cx,cy,false);return}
+  if(kind==='tool'&&tool==='aircannon'){if(mouse.started)placeAirCannon(cx,cy);return}
+  if(kind==='tool'&&tool==='boulder'){if(mouse.started)placeBoulder(cx,cy);return}
   if(kind==='tool'&&tool==='tank2'){if(mouse.started)placeTank(cx,cy,true);return}
   if(kind==='tool'&&tool==='npc'){if(mouse.started||npcTimer++%14===0)addNPC(cx,cy);return}
   const r=brush-1,r2=(r+0.5)*(r+0.5);
@@ -2394,6 +2456,20 @@ function placeCar(cx,cy){
     for(let k=2*s;k<=6*s;k++){const e=put(cx+fd*k,y,ENGINE);if(e>=0)aux[e]=left?2:0}
     for(let k=2*s;k<=6*s;k++){const f=put(cx-fd*k,y,FTANK);if(f>=0)store[f]=600}
     for(let k=-s+1;k<s;k++)put(cx+k,y,GLASS)}
+}
+function placeBoulder(cx,cy){const r=Math.max(2,brush);for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>r*r+r)continue;const x=cx+dx,y=cy+dy;if(x<1||y<1||x>=W-1||y>=H-1)continue;const i=y*W+x;if(type[i]===WALL)continue;setCell(i,BOULDER);stamp[i]=fs}}
+function placeAirCannon(cx,cy){
+  const s=Math.max(1,Math.round(brush/2)),R=2*s+1,left=repDir===2||repDir===3,fd=left?-1:1,th=Math.max(2,s),TU=E('W').s;
+  const put=(x,y,t)=>{if(x<1||y<1||x>=W-1||y>=H-1)return-1;const i=y*W+x;if(type[i]===WALL)return-1;setCell(i,t);stamp[i]=fs;PR[i]=0;return i};
+  const hi=R,L=44*s+4*R,ch=th+2+8*s,bk=ch+R+2;
+  for(let k=0;k<=L;k++){const x=cx+fd*k;
+    for(let q=1;q<=th;q++){put(x,cy-hi-q,TU);put(x,cy+hi+q,TU)}
+    for(let yy=-hi;yy<=hi;yy++){const y=cy+yy;let t=0;
+      if(k<th)t=Math.abs(yy)<=Math.max(1,s)?BATT:TU;
+      else if(k<th+2)t=COMP;
+      else if(k===ch)t=VALVE;
+      else if((k-bk)*(k-bk)+yy*yy<=R*R+R)t=BOULDER;
+      const j=put(x,y,t);if(j>=0&&t===COMP)aux[j]=left?2:0}}
 }
 function placeTank(cx,cy,fast){
   const s=Math.max(1,Math.round(brush/2)),left=repDir===2||repDir===3,fd=left?-1:1,r=Math.max(1,Math.round(1.1*s));
@@ -2448,7 +2524,8 @@ function readout(){
   const i=y*W+x,t=type[i];const T=temp[i];
   const st=['empty','solid','powder','liquid','gas','fire','special'][mState[t]];
   el.textContent=t===0?`Air · ${fmtT(T)}`:`${M[t].name} · ${fmtT(T)} · ${(flags[i]&LOOSE)&&mState[t]===SOLID?'grains':st}${flags[i]&BURN?' · burning':''}${elec[i]?' · live':''}`;
-  if(t&&mVeh[t]&&(vLab[i]||(t!==BATT&&t!==LAMP)))el.textContent+=vLab[i]?' · car: '+VSTAT[vStat[i]]:' · not part of a car yet: a wheel has to touch the parts';
+  if(PR[i]>0.05||PR[i]<-0.05)el.textContent+=` · pressure ${(1+PR[i]).toFixed(1)} atm`;
+  if(t&&mVeh[t]&&t!==BOULDER&&(vLab[i]||(t!==BATT&&t!==LAMP)))el.textContent+=vLab[i]?' · car: '+VSTAT[vStat[i]]:' · not part of a car yet: a wheel has to touch the parts';
 }
 const fmtT=T=>`${Math.round(T)} °C`;
 function setBrush(v){brush=Math.max(1,Math.min(60,v));document.getElementById('brush').value=brush;document.getElementById('bsv').textContent=brush}
@@ -2469,6 +2546,7 @@ function setRunning(v){running=v;$('play').textContent=v?'Pause':'Play';$('pause
 $('play').addEventListener('click',()=>setRunning(!running));
 $('stepb').addEventListener('click',()=>{setRunning(false);step()});
 $('tHeat').addEventListener('click',e=>{heatView=!heatView;e.target.classList.toggle('on',heatView)});
+$('tPress').addEventListener('click',e=>{pressView=!pressView;e.target.classList.toggle('on',pressView)});
 $('tGlow').addEventListener('click',e=>{glowOn=!glowOn;e.target.classList.toggle('on',glowOn)});
 $('tOver').addEventListener('click',e=>{overwrite=!overwrite;e.target.classList.toggle('on',overwrite)});
 const DIRN=[['Right','→'],['Down','↓'],['Left','←'],['Up','↑']];
@@ -2487,6 +2565,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='['){setBrush(brush-1)}else if(e.key===']'){setBrush(brush+1)}
   else if(e.key==='r'||e.key==='R'){setDir((repDir+1)&3)}
   else if(e.key==='h'||e.key==='H'){$('tHeat').click()}
+  else if(e.key==='b'||e.key==='B'){$('tPress').click()}
 });
 
 function selectMat(id){sel={kind:'mat',id};refreshSel()}
@@ -2497,7 +2576,7 @@ function refreshSel(){
   document.querySelectorAll('.mat[data-id],.el[data-z]').forEach(b=>{const on=sel.kind==='mat'&&(b.dataset.id?+b.dataset.id===sel.id:M[sel.id].el&&M[sel.id].el.z===+b.dataset.z);b.classList.toggle('on',on)});
   const card=$('selCard');
   if(sel.kind==='tool'){const n=TOOLS.find(t=>t[0]===sel.tool)[1];card.innerHTML=`<div class="sw" style="background:var(--panel2);color:var(--ink)">${n[0]}</div><div><h2>${n}</h2><div class="meta">Tool</div></div><p class="notes">${TOOLINFO[sel.tool]}</p>`;
-    $('dirCard').hidden=sel.tool!=='car'&&sel.tool!=='sport'&&sel.tool!=='tank'&&sel.tool!=='tank2';$('placeCard').hidden=true;$('projCard').hidden=sel.tool!=='launch';updChip();return}
+    $('dirCard').hidden=sel.tool!=='car'&&sel.tool!=='sport'&&sel.tool!=='tank'&&sel.tool!=='tank2'&&sel.tool!=='aircannon';$('placeCard').hidden=true;$('projCard').hidden=sel.tool!=='launch';updChip();return}
   const o=M[sel.id],e=o.el;
   const meta=[stateName(sel.id)];
   if(e){meta.unshift(`#${e.z} ${CATS[e.cat][0].toLowerCase()}`)}
@@ -2553,8 +2632,8 @@ const GROUPS=[
   ['table','Periodic table',null],
   ['react','Reactive',['Gunpowder','Nitroglycerin','C-4','Thermite','Fuse','Methane','Acid','Hydrofluoric acid','Lye','Rust','Hydrogen','Oxygen','Fluorine','Chlorine','Bromine','Sodium','Potassium','Caesium','Phosphorus','Magnesium','Liquid nitrogen','Liquid oxygen']],
   ['elec','Electronics',['Wire','Battery','Clock','Repeater','NOT gate','Particle accelerator','Lamp','Heat coil','Heater','Cooler','Neon','Argon','Mercury']],
-  ['mach','Machines',['@car','@sport','@tank','@tank2','@trackset','Cannon','Armor plate','Track','Booster','Chassis','Body panel','Wheel','Engine','Steam engine','Electric motor','Fuel tank','Water tank','Gear','Conveyor belt','Fan','Pump','Drill','Generator','Battery','Wire','Lamp','Oil','Methane','Water']],
-  ['weap','Weapons',['@w:0','@w:1','@w:2','@w:5','@w:7','@w:8','@w:3','@w:4','@tank','@tank2','Wreckage','Cannon','Minigun mount','Autocannon mount','Rocket pod','Mortar tube','Railgun mount','Armor plate','Gunpowder','C-4','Nitroglycerin','Thermite']],
+  ['mach','Machines',['@aircannon','@boulder','Compressor','Burst valve','Boulder','@car','@sport','@tank','@tank2','@trackset','Cannon','Armor plate','Track','Booster','Chassis','Body panel','Wheel','Engine','Steam engine','Electric motor','Fuel tank','Water tank','Gear','Conveyor belt','Fan','Pump','Drill','Generator','Battery','Wire','Lamp','Oil','Methane','Water']],
+  ['weap','Weapons',['@w:0','@w:1','@w:2','@w:5','@w:7','@w:8','@w:3','@w:4','@aircannon','@boulder','@tank','@tank2','Wreckage','Cannon','Minigun mount','Autocannon mount','Rocket pod','Mortar tube','Railgun mount','Armor plate','Gunpowder','C-4','Nitroglycerin','Thermite']],
   ['nuke','Nuclear',['Uranium','Plutonium','Thorium','Radium','Polonium','Radon','Californium','Nuclear waste','Particle accelerator','Antimatter','@neutron','@gamma','Lead','Boron','Cadmium','Carbon','Water']],
   ['life','Life',['@npc','Seed','Tree seed','Dirt','Grass','Water','Plant','Root','Stem','Leaf','Flower','Trunk','Dead plant','Wood','Clone','Void']],
   ['tools','Tools',['@launch','@erase','@heat','@cool','@wind','@spark','@ignite','@npc','@neutron','@gamma']],
@@ -2599,13 +2678,13 @@ const WNAMES=['Pellet gun','Rifle','Heavy rifle','Mortar','Rocket salvo','20 mm 
 function setProj(k){projKind=k;[...$('projSeg').children].forEach(c=>c.classList.toggle('on',+c.dataset.k===k));refreshSel()}
 function matBtn(n){
   if(n.startsWith('@w:')){const k=+n.slice(3);return `<button class="mat" data-tool="launch" data-proj="${k}"><i style="background:#ffe2a0"></i>${esc(WNAMES[k])}</button>`}
-  if(n[0]==='@'){const t=n.slice(1);const name=TOOLS.find(x=>x[0]===t)[1];const col={tank2:'#6b6a3a',tank:'#4b5a3a',launch:'#ffe2a0',trackset:'#ff7a1a',sport:'#d4202a',car:'#a83232',npc:'#e8c27a',neutron:'#82afff',gamma:'#c8ffaa',erase:'#3a3d46',heat:'#ff7a2f',cool:'#7fd0ff',wind:'#cfd8e6',spark:'#fff27a',ignite:'#ffb02e'}[t]||'#999';return `<button class="mat" data-tool="${t}"><i style="background:${col}"></i>${name}</button>`}
+  if(n[0]==='@'){const t=n.slice(1);const name=TOOLS.find(x=>x[0]===t)[1];const col={aircannon:'#5f7a8c',boulder:'#8a8580',tank2:'#6b6a3a',tank:'#4b5a3a',launch:'#ffe2a0',trackset:'#ff7a1a',sport:'#d4202a',car:'#a83232',npc:'#e8c27a',neutron:'#82afff',gamma:'#c8ffaa',erase:'#3a3d46',heat:'#ff7a2f',cool:'#7fd0ff',wind:'#cfd8e6',spark:'#fff27a',ignite:'#ffb02e'}[t]||'#999';return `<button class="mat" data-tool="${t}"><i style="background:${col}"></i>${name}</button>`}
   const i=typeof n==='number'?n:nm(n);if(i<0)return'';return `<button class="mat" data-id="${i}"><i style="background:${rgbCss(i)}"></i>${esc(M[i].name)}</button>`;
 }
 function renderPane(){
   const g=GROUPS.find(x=>x[0]===curTab);
   if(curTab==='custom')pane.innerHTML=customHTML();
-  else pane.innerHTML=`<div class="mats">${g[2].map(matBtn).join('')}</div>`+(curTab==='elec'?`<p class="hint">Battery or clock next to wire powers it. A repeater only passes current one way, from its back to the arrow side, after a short delay; chain them to make timers. A NOT gate pulses until its back is powered. Lamps, heat coils, neon and C-4 react to current. A particle accelerator fires a proton out of its arrow side when powered; set its arrow with the direction buttons and line several up, or build a square ring with arrows going round, to speed the beam up.</p>`:curTab==='weap'?`<p class="hint">Pick a weapon, press where the shot starts and drag toward the target; a longer drag fires faster and the dashed line shows the path. The autocannon and minigun keep firing while you hold the button. The tanks drive and fire on their own. To arm any car, draw a cannon, minigun mount, autocannon mount, rocket pod, mortar tube or railgun mount touching it, with its arrow pointing where it should shoot: it fires whenever the car's engine runs.</p>`:curTab==='mach'?`<p class="hint">Quickest: pick Ready-made car, set the arrow left or right, and click where it should sit. Settings has a Car top speed slider from 1 to 10. It comes fuelled and drives off at once; the brush size sets how big it is, and you can build onto it with any solid blocks. To build one by hand, draw a chassis, put wheels under it, and add an engine and a fuel tank that touch the frame. Every part has to touch another part. Set the engine's arrow left or right before you draw it, keep one side of the engine open to air, then pour oil or methane onto the fuel tank. Steam engines run on steam, or on a car with a fuel tank and a water tank. An electric motor with a battery touching it makes an electric car. Engines, steam engines and motors also turn gears, conveyor belts, fans, pumps, drills and generators that touch them, and a generator turns that back into current for wires and lamps.</p>`:curTab==='life'?`<p class="hint">Drop seeds on damp dirt with open sky above. Roots reach down for water, stems grow toward light, leaves and flowers follow, and flowers drop new seeds. Plants wilt without water, light or in heat and frost. Tree seeds grow trunks and a canopy.</p>`:curTab==='nuke'?`<p class="hint">A big lump of plutonium hit with neutrons runs away into a meltdown and blast. Uranium alone stays below critical, as real natural uranium does; layering it with graphite (carbon) slows the neutrons so it heats up. Cadmium and boron soak up neutrons and lead blocks gamma rays.</p>`:'');
+  else pane.innerHTML=`<div class="mats">${g[2].map(matBtn).join('')}</div>`+(curTab==='elec'?`<p class="hint">Battery or clock next to wire powers it. A repeater only passes current one way, from its back to the arrow side, after a short delay; chain them to make timers. A NOT gate pulses until its back is powered. Lamps, heat coils, neon and C-4 react to current. A particle accelerator fires a proton out of its arrow side when powered; set its arrow with the direction buttons and line several up, or build a square ring with arrows going round, to speed the beam up.</p>`:curTab==='weap'?`<p class="hint">Pick a weapon, press where the shot starts and drag toward the target; a longer drag fires faster and the dashed line shows the path. The autocannon and minigun keep firing while you hold the button. The tanks drive and fire on their own. To arm any car, draw a cannon, minigun mount, autocannon mount, rocket pod, mortar tube or railgun mount touching it, with its arrow pointing where it should shoot: it fires whenever the car's engine runs.</p>`:curTab==='mach'?`<p class="hint">Pressure: a compressor builds pressure in a closed box, boiling water does too, and a burst valve lets it all go at once. Air cannon builds a working one that fires a boulder. Pressure view (B) shows it.</p><p class="hint">Quickest: pick Ready-made car, set the arrow left or right, and click where it should sit. Settings has a Car top speed slider from 1 to 10. It comes fuelled and drives off at once; the brush size sets how big it is, and you can build onto it with any solid blocks. To build one by hand, draw a chassis, put wheels under it, and add an engine and a fuel tank that touch the frame. Every part has to touch another part. Set the engine's arrow left or right before you draw it, keep one side of the engine open to air, then pour oil or methane onto the fuel tank. Steam engines run on steam, or on a car with a fuel tank and a water tank. An electric motor with a battery touching it makes an electric car. Engines, steam engines and motors also turn gears, conveyor belts, fans, pumps, drills and generators that touch them, and a generator turns that back into current for wires and lamps.</p>`:curTab==='life'?`<p class="hint">Drop seeds on damp dirt with open sky above. Roots reach down for water, stems grow toward light, leaves and flowers follow, and flowers drop new seeds. Plants wilt without water, light or in heat and frost. Tree seeds grow trunks and a canopy.</p>`:curTab==='nuke'?`<p class="hint">A big lump of plutonium hit with neutrons runs away into a meltdown and blast. Uranium alone stays below critical, as real natural uranium does; layering it with graphite (carbon) slows the neutrons so it heats up. Cadmium and boron soak up neutrons and lead blocks gamma rays.</p>`:'');
   bindPane();refreshSel();
 }
 function bindPane(){
@@ -2788,7 +2867,7 @@ updUndo();
 /* ---- clear all ---- */
 function clearAll(){
   pushUndo();
-  type.fill(0);temp.fill(AMB);flags.fill(0);store.fill(0);vx.fill(0);vy.fill(0);life.fill(0);aux.fill(0);elec.fill(0);ecool.fill(0);
+  type.fill(0);temp.fill(AMB);flags.fill(0);store.fill(0);PR.fill(0);pbx0=W;pby0=H;pbx1=-1;pby1=-1;vx.fill(0);vy.fill(0);life.fill(0);aux.fill(0);elec.fill(0);ecool.fill(0);
   if(typeof PW!=='undefined')PW.fill(0);if(typeof PS!=='undefined')PS.fill(0);
   npcs.length=0;pn=0;flashes.length=0;
   buildWalls();

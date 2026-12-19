@@ -51,3 +51,6 @@ Pick **Launcher** in the Tools tab, press where the shot starts and drag toward 
 ## Note
 
 Looking up real substances by name in the Custom tab only works inside Claude. In the downloaded version, use **Add as described** instead.
+
+## Pressure and the air cannon
+Place an **Air cannon** (Machines or Weapons tab). The **Compressor** pumps air into the chamber, the **Burst valve** pops open at about 7 atm, and the trapped air fires the **Boulder** out of the barrel. Press **B** for the pressure view.
