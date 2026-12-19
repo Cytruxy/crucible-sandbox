@@ -4,7 +4,7 @@ A falling-sand physics sandbox that runs in your web browser. Pour powders, liqu
 
 ## Download and play
 
-1. Open the **[Releases](../../releases/latest)** page and download `Crucible.zip`.
+1. On this page, click the green **Code** button, then **Download ZIP**.
 2. Unzip it anywhere.
 3. Double-click `index.html`. It opens in your browser. Chrome, Edge or Firefox work best.
 
