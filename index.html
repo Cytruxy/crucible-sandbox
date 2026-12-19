@@ -145,6 +145,11 @@ body.hidemenu .mtoggle{background:rgba(8,9,11,.6);backdrop-filter:blur(6px);widt
 #setFly{width:min(420px,94vw)}
 #setFly .lbl{margin-top:10px}
 #tools{display:none}
+.srch input{width:190px;height:34px;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);padding:0 10px;color:var(--ink);font-size:13.5px}
+.srch input:focus{outline:2px solid var(--acc2);outline-offset:0}
+#srchFly{width:min(480px,94vw)}
+#srchFly .mats{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+#srchFly .note{color:var(--dim);font-size:12.5px;margin:8px 2px 0}
 </style>
 </head>
 <body>
@@ -152,6 +157,7 @@ body.hidemenu .mtoggle{background:rgba(8,9,11,.6);backdrop-filter:blur(6px);widt
 <header class="bar" id="menu" aria-label="Controls">
   <h1 class="logo">Cruci<span>ble</span></h1>
   <div class="chip-sel" id="selChip" tabindex="0" aria-label="Selected material"></div>
+  <div class="srch"><input id="msearch" type="search" placeholder="Find a material  ( / )" aria-label="Find a material" autocomplete="off" spellcheck="false"></div>
   <div class="ctx" id="dirCard" hidden><span>Arrow</span><div class="seg" id="dirSeg"></div><span>Delay</span><div class="seg" id="delSeg"></div></div>
   <div class="ctx" id="placeCard" hidden><span>Place as</span><div class="seg" id="placeSeg"></div></div>
   <div class="ctx" id="projCard" hidden><span>Projectile</span><div class="seg" id="projSeg"></div><span>Rate of fire <b class="rofv">1×</b></span><input type="range" class="rof" min="1" max="16" step="1" value="4" style="width:90px" aria-label="Rate of fire"></div>
@@ -173,6 +179,7 @@ body.hidemenu .mtoggle{background:rgba(8,9,11,.6);backdrop-filter:blur(6px);widt
 </header>
 <button class="mtoggle" id="mtoggle" aria-label="Hide menu" title="Hide or show the menu (M)">▴</button>
 <div class="fly" id="fly" role="menu" aria-label="Materials"><section class="pane" id="pane"></section></div>
+<div class="fly" id="srchFly" aria-label="Search results"><div class="mats" id="srchRes"></div><div id="srchMore"></div></div>
 <div class="fly" id="selFly" aria-label="About the selection"><div class="sec sel" id="selCard"></div></div>
 <div class="fly" id="setFly" aria-label="Settings">
   <p class="lbl" style="margin-top:0">Speed</p>
@@ -2582,7 +2589,7 @@ const setLater=laterClose(setFly,()=>setFly.classList.remove('open'));
 function openSet(){closeOther('setFly');clearTimeout(setFly._t);const r=setBtn.getBoundingClientRect(),fw=setFly.offsetWidth||420;setFly.style.left=Math.max(8,Math.min((innerWidth||1024)-fw-8,r.right-fw))+'px';setFly.classList.add('open')}
 setBtn.addEventListener('mouseenter',openSet);setBtn.addEventListener('click',()=>{if(setFly.classList.contains('open'))setFly.classList.remove('open');else openSet()});
 setBtn.addEventListener('mouseleave',setLater);setFly.addEventListener('mouseenter',()=>clearTimeout(setFly._t));setFly.addEventListener('mouseleave',setLater);
-function closeOther(keep){if(keep!=='fly')closeFly();if(keep!=='selFly')selFly.classList.remove('open');if(keep!=='setFly')setFly.classList.remove('open')}
+function closeOther(keep){if(keep!=='fly')closeFly();if(keep!=='selFly')selFly.classList.remove('open');if(keep!=='setFly')setFly.classList.remove('open');if(keep!=='srch'){const s=document.getElementById('srchFly');if(s)s.classList.remove('open')}}
 cv.addEventListener('pointerdown',()=>closeOther(''),true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('ptOverlay').classList.contains('open'))closeOther('')});
 /* the bar scrolls sideways with the mouse wheel when it does not fit */
@@ -3109,6 +3116,51 @@ function bindCustom(){
   const unusedOld=(()=>{const r=registerCustom(ta.value,true);if(r.error){chipsEl.innerHTML=`<span class="chip bad">${esc(r.error)}</span>`;return}ta.value='';selectMat(r.id);renderPane();const c2=$('cchips');if(c2)c2.innerHTML=`<span class="chip" style="color:var(--ok)">Added ${esc(M[r.id].name)}. Draw with it in the box.</span>`+(r.bad.length?r.bad.map(b=>`<span class="chip bad">could not find “${esc(b)}”</span>`).join(''):'')});
   pane.querySelectorAll('[data-ex]').forEach(c=>{const go=()=>{ta.value=EXAMPLES[+c.dataset.ex];ta.focus()};c.addEventListener('click',go);c.addEventListener('keydown',e=>{if(e.key==='Enter')go()})});
   pane.querySelectorAll('[data-del]').forEach(x=>x.addEventListener('click',e=>{e.stopPropagation();const idd=+x.dataset.del;customs=customs.filter(c=>c.id!==idd);persist();for(let i=0;i<N;i++)if(type[i]===idd)type[i]=0;if(sel.kind==='mat'&&sel.id===idd)selectMat(SAND);renderPane()}));
+}
+
+/* ---- material search box: finds anything in the game, or looks up a real substance ---- */
+{
+  const inp=$('msearch'),sf=$('srchFly'),res=$('srchRes'),more=$('srchMore');let first=null;
+  const close=()=>sf.classList.remove('open');
+  const show=()=>{closeOther('srch');placeUnder(sf,inp);sf.classList.add('open')};
+  function search(){
+    const q=inp.value.trim().toLowerCase();if(!q){close();return}
+    const hits=[];
+    for(const o of M){if(o.id<2||o.hidden)continue;const n=o.name.toLowerCase();const e=o.el;
+      let sc=-1;if(n===q||(e&&e.sym.toLowerCase()===q&&e.main===o.id))sc=0;else if(n.startsWith(q))sc=1;else if(n.includes(q))sc=2;else if(e&&e.name.toLowerCase().includes(q)&&e.main===o.id)sc=2;
+      if(sc>=0)hits.push([sc,n.length,'m',o.id])}
+    for(const [k,n] of TOOLS){const l=n.toLowerCase();if(l.includes(q))hits.push([l.startsWith(q)?1:2,l.length,'t',k])}
+    WNAMES.forEach((n,k)=>{if(n&&n.toLowerCase().includes(q))hits.push([n.toLowerCase().startsWith(q)?1:2,n.length,'w',k])});
+    hits.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+    const top=hits.slice(0,24);first=top[0]||null;
+    res.innerHTML=top.map(h=>h[2]==='m'?matBtn(h[3]):h[2]==='w'?matBtn('@w:'+h[3]):matBtn('@'+h[3])).join('');
+    more.innerHTML=`<p class="note">${top.length?'':'Nothing in the game matches. '}Not what you want? <button class="btn sm" id="srchLook">Look up “${esc(inp.value.trim().slice(0,40))}” as a real substance</button></p>`;
+    $('srchLook').addEventListener('click',lookup);
+    refreshSel();show();
+  }
+  async function lookup(){
+    const q=inp.value.trim();if(!q)return;
+    const ex=findExisting(q);if(ex>=0){selectMat(ex);close();inp.value='';return}
+    more.innerHTML=`<p class="note">Looking up ${esc(q)}…</p>`;
+    const r=await lookupReal(q);
+    if(r.unavailable){more.innerHTML='<p class="note">Looking things up only works inside Claude. Use the Custom tab to describe a made-up material instead.</p>';return}
+    if(r.error){more.innerHTML=`<p class="note">${r.error==='not_granted'?'Lookup needs your permission to ask Claude.':r.error==='rate_limited'?'Too many lookups just now. Try again in a minute.':'The lookup didn’t work. Try again.'}</p>`;return}
+    const p=r.value;if(!p||typeof p!=='object'||!p.found){more.innerHTML=`<p class="note">I couldn’t find a real substance called “${esc(q)}”.</p>`;return}
+    const a=registerReal(p,true);if(a.error){more.innerHTML=`<p class="note">${esc(a.error)}</p>`;return}
+    selectMat(a.id);inp.value='';close();const ro=$('readout');if(ro)ro.textContent=`Added ${M[a.id].name}: ${a.chips.join(' · ')}`;
+  }
+  inp.addEventListener('input',search);inp.addEventListener('focus',()=>{if(inp.value.trim())search()});
+  inp.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){inp.value='';close();inp.blur();return}
+    if(e.key==='Enter'){e.preventDefault();if(!first){lookup();return}
+      if(first[2]==='m')selectMat(first[3]);else if(first[2]==='w'){projKind=first[3];selectTool('launch');setProj(first[3])}else selectTool(first[3]);
+      inp.value='';close();inp.blur()}});
+  res.addEventListener('click',e=>{const b=e.target.closest('.mat');if(!b)return;
+    if(b.dataset.id)selectMat(+b.dataset.id);else if(b.dataset.tool){if(b.dataset.proj!==undefined)projKind=+b.dataset.proj;selectTool(b.dataset.tool);if(b.dataset.proj!==undefined)setProj(+b.dataset.proj)}
+    inp.value='';close()});
+  sf.addEventListener('mouseenter',()=>clearTimeout(sf._t));
+  document.addEventListener('pointerdown',e=>{if(!sf.contains(e.target)&&e.target!==inp)close()},true);
+  document.addEventListener('keydown',e=>{if(e.key==='/'&&!(e.target.matches&&e.target.matches('input,textarea'))){e.preventDefault();inp.focus();inp.select()}});
 }
 
 /* ================= Start ================= */
