@@ -28,6 +28,10 @@ The quickest way: pick **Ready-made car** or **Sports car** in the Machines tab 
 
 To build one by hand, draw a **Chassis**, put **Wheels** under it, and add an **Engine** and a **Fuel tank** touching the frame. Set the engine's arrow left or right before you draw it, and leave one side of the engine open to air. Then pour **Oil** or **Methane** onto the fuel tank. Hover over any car part to see why it is or isn't moving.
 
+## Ballistics
+
+Pick **Launcher** in the Tools tab, press where the shot starts and drag toward the target. The dashed line shows the path. Choose light, medium or heavy rounds, mortar shells, rocket salvos, a 20 mm autocannon, a minigun or a railgun in the top bar. Shots feel gravity and air drag, slow down in water and sand, punch through soft materials, are stopped by hard metals, glance off at shallow angles and throw fragments out the back of hard plates. The **Battle tank** and **Fast tank** in the Machines tab drive and fire on their own.
+
 ## Controls
 
 | Action | How |
