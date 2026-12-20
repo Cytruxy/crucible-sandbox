@@ -366,7 +366,7 @@ const WMOUNTS=[CANNON,MGUN,ACAN,RPOD,MTUBE,RAILM];
 const WRECK=def({name:'Wreckage',state:'solid',color:'#2b2724',den:6,hard:20,cond:0.4,desc:'Burnt, broken vehicle parts. Still holds the vehicle together, but a wrecked engine gives no power and a wrecked wheel gives no grip.'});
 function damagePart(i){const t=type[i];if(!mVeh[t]||t===WRECK||t===BOULDER)return;if(t===ARMOR&&rnd()<0.65)return;
   if(t===FTANK&&store[i]>0){temp[i]=Math.max(temp[i],500);return}
-  if(mWeap[t]&&rnd()<0.3){const x=i%W,y=(i/W)|0;setCell(i,FIREM,1200);explode(x,y,2,false);return}
+  if(mWeap[t]&&rnd()<0.3){const x=i%W,y=(i/W)|0;vHole(i);setCell(i,FIREM,1200);explode(x,y,2,false);return}
   const T=temp[i];type[i]=WRECK;store[i]=0;life[i]=0;aux[i]=0;flags[i]&=~BURN;temp[i]=Math.max(T,180)}
 const BOULDER=def({name:'Boulder',state:'solid',color:'#8a8580',den:3,hard:25,cond:0.3,cap:0.9,desc:'A solid lump of rock that moves as one piece. It falls, rolls, and gets shoved by pressure, so a blast of compressed gas behind it fires it like a cannonball that smashes softer things it hits.'});
 const COMP=def({name:'Compressor',state:'solid',color:'#5f7a8c',beh:B_COMP,den:5,hard:25,cond:0.4,desc:'Pumps air out of its arrow side while it is powered by current, a gear or an engine, building pressure in a closed space.'});
@@ -964,6 +964,7 @@ function explode(cx,cy,power,nuclear){
       }
     }}
   for(const n of npcs){const ddx=n.x-cx,ddy=(n.y-n.h*0.4)-cy,d=Math.hypot(ddx,ddy);if(d<r*1.4){const f=1-d/(r*1.4);n.hp-=power*14*f;n.vx+=(ddx/(d||1))*power*0.5*f;n.vy+=(ddy/(d||1))*power*0.5*f-1;n.air=true;if(f>0.4)n.burn=Math.max(n.burn,60)}}
+  if(units.length)uBlast(cx,cy,power,r);
   if(nuclear){for(let k=0;k<40;k++)emit(cx,cy,0,3);for(let k=0;k<20;k++)emit(cx,cy,1,1.6)}
 }
 function detonate(i,x,y,t){const p=mBoom[t];setCell(i,FIREM);temp[i]=1500;explode(x,y,p,false)}
@@ -1069,6 +1070,8 @@ function projStep(p){
     if(x<0||y<0||x>=W||y>=H){projDone(p,'flew out of the box');return true}
     const c=(y|0)*W+(x|0);if(c===plc[p])continue;plc[p]=c;
     if(npcs.length){for(const nn of npcs){if(npcHit(nn,x,y)){if(pexp[p]>0){explode(x|0,y|0,pexp[p],false);projDone(p,'exploded on a walker');return true}const E=0.5*m*sp*sp;nn.hp-=Math.min(120,E*0.25);const k=Math.min(3,m*sp*0.05)/sp;nn.vx+=vx0*k;nn.vy+=vy0*k-0.3;vx0*=0.6;vy0*=0.6;sx*=0.6;sy*=0.6;sp*=0.6;pcnt[p]++}}}
+    if(units.length){const uu=uAt(x,y,pown[p],phit[p]);if(uu){if(pexp[p]>0){explode(x|0,y|0,pexp[p],false);uHurt(uu,pexp[p]*10);projDone(p,'exploded on the '+UNAME[uu.kind]);return true}
+      const E0=0.5*m*sp*sp;uHurt(uu,Math.min(600,E0*0.15));if(PROJ[pkind[p]][3]==='rail'){phit[p]=uu.uid;continue}projDone(p,'hit the '+UNAME[uu.kind]);return true}}
     const t=type[c];if(t===0)continue;
     if(pexp[p]>0&&mState[t]!==GAS&&mState[t]!==FIRE){if(mVeh[t])damagePart(c);explode(x|0,y|0,pexp[p],false);projDone(p,'exploded on '+M[t].name.toLowerCase());return true}
     const st=mState[t];let E=0.5*m*sp*sp;
@@ -1087,9 +1090,9 @@ function projStep(p){
       if(nl>0&&cosI<0.4&&mHard[t]>=5&&sp>2&&E<R*3){const ux=nx/nl,uy=ny/nl,dt=vx0*ux+vy0*uy;vx0=(vx0-2*dt*ux)*0.7;vy0=(vy0-2*dt*uy)*0.7;temp[c]+=Math.min(200,E*0.02);
         x-=sx;y-=sy;px[p]=x;py[p]=y;pvx[p]=vx0;pvy[p]=vy0;plc[p]=-1;return false}
       temp[c]+=Math.min(400,Math.min(R,E)*0.3);
-      if(E>R){E-=R;pcnt[p]++;const T=temp[c];type[c]=0;flags[c]=0;life[c]=0;aux[c]=0;store[c]=0;temp[c]=T;
+      if(E>R){E-=R;pcnt[p]++;const T=temp[c];if(mVeh[t])vHole(c);type[c]=0;flags[c]=0;life[c]=0;aux[c]=0;store[c]=0;temp[c]=T;
         if(rnd()<0.35){const j=spawnNear(c,x|0,y|0,t,T);if(j>=0){flags[j]|=LOOSE;vx[j]=vx0*0.3+(rnd()-0.5);vy[j]=vy0*0.3-0.5}}
-        if(mHard[t]>=8&&E>R*1.5&&rnd()<0.4){for(let k=0;k<2;k++){const q=emitDir(x,y,3,vx0*0.6+(rnd()-0.5)*2.5,vy0*0.6+(rnd()-0.5)*2.5,200);if(q>=0){pm[q]=0.5;pcnt[q]=0;pexp[q]=0;prk[q]=0;pkind[q]=0}}}}
+        if(mHard[t]>=8&&E>R*1.5&&rnd()<0.4){for(let k=0;k<2;k++){const q=emitDir(x,y,3,vx0*0.6+(rnd()-0.5)*2.5,vy0*0.6+(rnd()-0.5)*2.5,200);if(q>=0){pown[q]=0;phit[q]=0;pm[q]=0.5;pcnt[q]=0;pexp[q]=0;prk[q]=0;pkind[q]=0}}}}
       else{
         if(sp>3&&mHard[t]>=8&&rnd()<0.2){x-=sx;y-=sy;if(Math.abs(vx0)>Math.abs(vy0)){vx0=-vx0*0.45;vy0*=0.6}else{vy0=-vy0*0.45;vx0*=0.6}
           px[p]=x;py[p]=y;pvx[p]=vx0;pvy[p]=vy0;plc[p]=-1;return false}
@@ -1099,7 +1102,7 @@ function projStep(p){
   }
   px[p]=x;py[p]=y;pvx[p]=vx0;pvy[p]=vy0;return false;
 }
-function fireShot(x0,y0,vx0,vy0,k){const q=PROJ[k];const p=emitDir(x0+0.5,y0+0.5,3,vx0,vy0,900);if(p>=0){pm[p]=q[0];pcnt[p]=0;pexp[p]=q[2];prk[p]=q[3]==='rocket'?45:0;pkind[p]=k}return p}
+function fireShot(x0,y0,vx0,vy0,k){const q=PROJ[k];const p=emitDir(x0+0.5,y0+0.5,3,vx0,vy0,900);if(p>=0){pm[p]=q[0];pcnt[p]=0;pexp[p]=q[2];prk[p]=q[3]==='rocket'?45:0;pkind[p]=k;pown[p]=uOwner;phit[p]=0}return p}
 function fireAim(){const a=mouse.aim;mouse.aim=null;if(!a)return;if(war.on)warPreFire(a);const q=PROJ[projKind];if(q[3]==='auto'||q[3]==='mini')return;
   let dx=mouse.x-a.x0,dy=mouse.y-a.y0,len=Math.hypot(dx,dy);if(len<1){dx=repDir===2?-1:1;dy=0;len=1}
   if(q[3]==='rocket'){const ang=Math.atan2(dy,dx);for(let r=0;r<6;r++){const an=ang+(rnd()-0.5)*0.12,s=2.5+rnd()*0.6;fireShot(a.x0-Math.cos(ang)*r*2,a.y0-Math.sin(ang)*r*2,Math.cos(an)*s,Math.sin(an)*s,projKind)}return}
@@ -1138,7 +1141,7 @@ function updParticles(){
     px[p]=x;py[p]=y;
   }
 }
-function killP(p){pn--;px[p]=px[pn];py[p]=py[pn];pvx[p]=pvx[pn];pvy[p]=pvy[pn];pk[p]=pk[pn];pl[p]=pl[pn];plc[p]=plc[pn];pm[p]=pm[pn];pcnt[p]=pcnt[pn];pexp[p]=pexp[pn];prk[p]=prk[pn];pkind[p]=pkind[pn]}
+function killP(p){pn--;px[p]=px[pn];py[p]=py[pn];pvx[p]=pvx[pn];pvy[p]=pvy[pn];pk[p]=pk[pn];pl[p]=pl[pn];plc[p]=plc[pn];pm[p]=pm[pn];pcnt[p]=pcnt[pn];pexp[p]=pexp[pn];prk[p]=prk[pn];pkind[p]=pkind[pn];pown[p]=pown[pn];phit[p]=phit[pn]}
 // blast that spares nearby antimatter, so a cloud eats into matter cell by cell instead of being blown apart
 const AB=new Int32Array(256);
 function antiBlast(x,y){
@@ -1350,6 +1353,244 @@ function updNPCs(){
     }
   }
 }
+/* ================= Sentries, mechs and the kaiju ================= */
+const units=[];let ctrlU=null,uidN=1,uOwner=0;const uKeys={l:false,r:false,u:false,f:false};
+const pown=new Int32Array(PMAX),phit=new Int32Array(PMAX),uTeamOf=new Map();
+const uTeam=u=>u.kind==='kaiju'?1:0;
+const UNAME={sentry:'sentry',mech:'mech',kaiju:'kaiju'};
+const URATE=[6,10,20,60,50,6,80,2,100];
+function uSpd(k){const md=PROJ[k][3];return md==='rail'?14:md==='mortar'?9:md==='rocket'?2.6:md==='auto'?13:12}
+function uBox(u){if(u.kind==='kaiju'){const s=u.s;return u.dir>0?[u.x-20*s,u.x+24*s,u.y-56*s,u.y+1]:[u.x-24*s,u.x+20*s,u.y-56*s,u.y+1]}
+  if(u.kind==='mech')return[u.x-7,u.x+7,u.y-29,u.y+1];return[u.x-4.5,u.x+4.5,u.y-11,u.y+1]}
+function uAt(x,y,skip,last){const tm=skip?uTeamOf.get(skip):undefined;for(const u of units){if(u.dead||u.uid===skip||u.uid===last||(tm!==undefined&&uTeam(u)===tm))continue;const b=uBox(u);if(x>=b[0]&&x<=b[1]&&y>=b[2]&&y<=b[3])return u}return null}
+function uNear(x,y){let best=null,bd=1e9;for(const u of units){if(u.dead)continue;const b=uBox(u);const dx=Math.max(b[0]-x,0,x-b[1]),dy=Math.max(b[2]-y,0,y-b[3]),d=dx+dy;if(d<=3&&d<bd){bd=d;best=u}}return best}
+function uHurt(u,d){if(u.dead||d<=0)return;u.hp-=d;u.hit=5;if(u.hp<=0)uDie(u)}
+let uStamp=0;
+function uDie(u){u.dead=true;const k=units.indexOf(u);if(k>=0)units.splice(k,1);if(ctrlU===u)uRelease();
+  const cy=Math.round(u.y-(u.kind==='kaiju'?24*u.s:u.kind==='mech'?14:5)),cx=Math.round(u.x);
+  uStamp=u.kind==='kaiju'?ASH:WRECK;try{uDraw(u)}finally{uStamp=0}
+  explode(cx,cy,u.kind==='kaiju'?8:u.kind==='mech'?5:3,false);
+  const ro=document.getElementById('readout');if(ro)ro.textContent=`The ${UNAME[u.kind]} was destroyed`}
+function uBlast(cx,cy,power,r){const R=r*1.3;
+  for(const u of units.slice()){if(u.dead)continue;const b=uBox(u);const dx=Math.max(b[0]-cx,0,cx-b[1]),dy=Math.max(b[2]-cy,0,cy-b[3]),d=Math.hypot(dx,dy);if(d>=R)continue;
+    const f=1-d/R;if(u.kind==='mech'){u.vx+=Math.sign(u.x-cx||1)*power*0.12*f;u.vy-=power*0.12*f}
+    uHurt(u,power*(u.kind==='kaiju'?22:26)*f)}}
+/* ---- aiming ---- */
+function uMiss(ox,oy,ang,k,tx,ty){const q=PROJ[k],rl=q[3]==='rail',m=q[0],v=uSpd(k);let x=ox,y=oy,vx0=Math.cos(ang)*v,vy0=Math.sin(ang)*v;const sg=Math.sign(tx-ox)||1;
+  for(let s=0;s<400;s++){if(!rl)vy0+=0.06;const sp=Math.hypot(vx0,vy0),dr=rl?1:1-0.0012*sp/Math.sqrt(m);vx0*=dr;vy0*=dr;const nx=x+vx0,ny=y+vy0;
+    if((nx-tx)*sg>=0){const t=(tx-x)/(vx0||1e-6);return y+vy0*t-ty}
+    if(ny>H+40||vx0*sg<=0.01)return 1e4;x=nx;y=ny}return 1e4}
+function uAim(ox,oy,tx,ty,k,high){const md=PROJ[k][3],dx=tx-ox,dy=ty-oy;if(md==='rail'||md==='rocket'||Math.abs(dx)<2)return Math.atan2(dy,dx);
+  const v=uSpd(k),g=0.06,X=Math.abs(dx),Y=-dy,v2=v*v,disc=v2*v2-g*(g*X*X+2*Y*v2);
+  let th=disc<0?0.785:Math.atan((v2+(high?1:-1)*Math.sqrt(disc))/(g*X));
+  const A=t=>dx>=0?-t:Math.PI+t;
+  // correct for air drag with a few secant steps
+  let t0=th,e0=uMiss(ox,oy,A(t0),k,tx,ty),t1=th+(high?-0.04:0.04),e1=uMiss(ox,oy,A(t1),k,tx,ty);
+  for(let i=0;i<5&&Math.abs(e1)>0.6&&Math.abs(e1)<1e3&&Math.abs(e0)<1e3;i++){const d=e1-e0;if(Math.abs(d)<1e-6)break;const t2=Math.max(-0.3,Math.min(1.45,t1-e1*(t1-t0)/d));t0=t1;e0=e1;t1=t2;e1=uMiss(ox,oy,A(t1),k,tx,ty)}
+  return A(Math.abs(e1)<1e3?t1:th)}
+function uLOS(ox,oy,tx,ty){const dx=tx-ox,dy=ty-oy,n=Math.ceil(Math.hypot(dx,dy));for(let s=3;s<n-2;s++){const x=Math.round(ox+dx*s/n),y=Math.round(oy+dy*s/n);if(x<0||y<0||x>=W||y>=H)return false;const t=type[y*W+x];if(t&&(t===WALL||mState[t]===SPECIAL||((mState[t]===SOLID||mState[t]===POWDER)&&mHard[t]>=6)))return false}return true}
+function uShoot(u,ox,oy,ang,k){uOwner=u.uid;const md=PROJ[k][3],sp=uSpd(k);
+  if(md==='rocket'){for(let r=0;r<2;r++){const a=ang+(rnd()-0.5)*0.08;fireShot(Math.round(ox-Math.cos(ang)*r*2),Math.round(oy-Math.sin(ang)*r*2),Math.cos(a)*sp,Math.sin(a)*sp,k)}}
+  else{const spr=md==='mini'?0.06:md==='auto'?0.025:0.008,a=ang+(rnd()-0.5)*spr;fireShot(Math.round(ox),Math.round(oy),Math.cos(a)*sp,Math.sin(a)*sp,k)}
+  uOwner=0;u.flash=3;
+  if(md!=='mini'&&md!=='auto'){for(let q=0;q<2;q++){const x=Math.round(ox),y=Math.round(oy);if(x>0&&y>0&&x<W&&y<H&&!type[y*W+x]){setCell(y*W+x,SMOKE);life[y*W+x]=50}}}}
+function uTarget(u){const R=u.kind==='kaiju'?340*u.s:u.kind==='mech'?280:240;let best=null,bd=1e9;const ux=u.x,uy=u.y-uH(u)*0.5;
+  for(const o of units){if(o===u||o.dead)continue;if((u.kind==='kaiju')===(o.kind==='kaiju'))continue;const d=Math.hypot(o.x-ux,o.y-uH(o)*0.5-uy);if(d<R&&d<bd){bd=d;best=o}}
+  if(best)return{x:best.x,y:best.y-uH(best)*(best.kind==='kaiju'?0.55:0.5),vx:best.vx||0,vy:best.vy||0};
+  if(u.kind==='mech')return null;
+  for(const n of npcs){if(n.state==='dead'||n.war)continue;const d=Math.hypot(n.x-ux,n.y-n.h*0.5-uy);if(d<R&&d<bd){bd=d;best=n}}
+  return best?{x:best.x,y:best.y-best.h*0.5,vx:best.vx,vy:best.vy}:null}
+function uClampA(a,dir,lo,hi){let la=Math.atan2(Math.sin(a),Math.cos(a)*dir);la=Math.max(lo,Math.min(hi,la));return Math.atan2(Math.sin(la),Math.cos(la)*dir)}
+function uH(u){return u.kind==='kaiju'?56*u.s:u.kind==='mech'?28:10}
+/* ---- ground ---- */
+function uGround(u,hw){const fy=Math.round(u.y);
+  const sup=()=>{const y=Math.round(u.y);for(let x=Math.round(u.x-hw);x<=Math.round(u.x+hw);x++)if(blocks(x,y+1))return true;return false};
+  let s=sup();
+  if(s&&u.vy>=0){u.vy=0;u.y=fy;let c=0;while(c<2){let b=false;for(let x=Math.round(u.x-hw);x<=Math.round(u.x+hw);x++)if(blocks(x,Math.round(u.y))){b=true;break}if(!b)break;u.y-=1;c++}return true}
+  u.vy=Math.min(u.vy+0.2,liquidAt(Math.round(u.x),fy)?0.6:5);
+  if(u.vy>0){let n=Math.ceil(u.vy);const v=u.vy;while(n-->0){if(sup()){if(v>3.5&&u.kind!=='kaiju')uHurt(u,(v-3.5)*30);u.vy=0;u.y=Math.round(u.y);return true}u.y+=v/Math.ceil(v)}}
+  else{const top=Math.round(u.y+u.vy-uH(u));if(blocks(Math.round(u.x),top))u.vy=0;else u.y+=u.vy}
+  if(u.y>H-2){u.y=H-2;u.vy=0}return false}
+function uHeat(u){let hot=0;const b=uBox(u);for(let k=0;k<6;k++){const x=Math.round(b[0]+rnd()*(b[1]-b[0])),y=Math.round(b[2]+rnd()*(b[3]-b[2]));if(x<0||y<0||x>=W||y>=H)continue;const j=y*W+x,T=temp[j];if(T>hot)hot=T;if(mAcid[type[j]])uHurt(u,0.3)}
+  if(hot>(u.kind==='kaiju'?1800:450))uHurt(u,(hot-(u.kind==='kaiju'?1800:450))*0.004)}
+function smashCell(j,dir,str){const t=type[j];if(!t||t===WALL||mState[t]===SPECIAL||mState[t]===GAS||mState[t]===FIRE||mState[t]===LIQUID)return true;
+  if(mHard[t]>=1e5)return false;if(mVeh[t]&&!(flags[j]&LOOSE)){damagePart(j);if(str<2)return false}
+  if(mHard[t]>str*25)return false;
+  flags[j]|=LOOSE;vx[j]=Math.max(-6,Math.min(6,dir*(0.8+rnd()*1.6)*Math.min(2,str)));vy[j]=-0.4-rnd()*1.4;return true}
+/* ---- sentry ---- */
+function sentryStep(u){uGround(u,3);
+  const ox=u.x,oy=u.y-7,ctl=u===ctrlU;
+  if(ctl){const tx=mouse.x+0.5,ty=mouse.y+0.5;u.want=uAim(ox,oy,tx,ty,u.k,PROJ[u.k][3]==='mortar')}
+  else if((frame+u.uid)%8===0){const t=uTarget(u);u.tgt=t;
+    if(t){const md=PROJ[u.k][3],hi=md==='mortar',d=Math.hypot(t.x-ox,t.y-oy),tt=d/uSpd(u.k);const tx=t.x+t.vx*tt,ty=t.y+(md==='rocket'?0:t.vy*tt*0.5);
+      u.los=hi||uLOS(ox,oy,t.x,t.y);u.want=uAim(ox,oy,tx,ty,u.k,hi)}}
+  let d=((u.want-u.ang+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;u.ang+=Math.max(-0.14,Math.min(0.14,d));
+  if(u.cool>0)u.cool-=fireRate;
+  const go=ctl?mouse.fire:(u.tgt&&u.los&&Math.abs(d)<0.08);
+  if(go&&u.cool<=0){u.cool+=URATE[u.k];if(u.cool<0)u.cool=0;uShoot(u,ox+Math.cos(u.ang)*9,oy+Math.sin(u.ang)*9,u.ang,u.k)}
+  uHeat(u)}
+/* ---- mech ---- */
+function mechStep(u){const ctl=u===ctrlU;const sup=uGround(u,4);
+  let want=0,fire=false,tx=0,ty=0;const sx=u.x+u.dir*3,sy=u.y-20;
+  if(ctl){want=(uKeys.r?1:0)-(uKeys.l?1:0);tx=mouse.x+0.5;ty=mouse.y+0.5;if(Math.abs(tx-u.x)>2)u.dir=tx>u.x?1:-1;fire=mouse.fire;
+    if(uKeys.u&&u.fuel>0){u.jet=2}
+    if(uKeys.f&&u.rcool<=0){u.rcool=110;uKeys.f=false;const a=Math.atan2(ty-(u.y-28),tx-(u.x-u.dir*3));uShoot(u,u.x-u.dir*3+Math.cos(a)*4,u.y-28+Math.sin(a)*4,a,4)}}
+  else{if((frame+u.uid)%10===0)u.tgt=uTarget(u);const t=u.tgt;
+    if(t){u.dir=t.x>u.x?1:-1;const dx=Math.abs(t.x-u.x);want=dx>110?u.dir:dx<45?-u.dir:0;tx=t.x+t.vx*dx/12;ty=t.y;
+      const ok=uLOS(sx,sy,tx,ty);if(ok){u.burst=(u.burst+1)%110;fire=u.burst<70}
+      if(u.rcool<=0&&ok){u.rcool=170;const a=Math.atan2(ty-(u.y-28),tx-(u.x-u.dir*3));uShoot(u,u.x-u.dir*3+Math.cos(a)*4,u.y-28+Math.sin(a)*4,a,4)}}
+    else{want=u.dir;tx=u.x+u.dir*40;ty=u.y-20;if(rnd()<0.002)u.dir=-u.dir;
+      if(sup){const ax=Math.round(u.x+u.dir*7);let drop=0;for(let y=Math.round(u.y)+1;y<Math.round(u.y)+16;y++){if(blocks(ax,y)||liquidAt(ax,y))break;drop++}if(drop>=14)u.dir=-u.dir,want=u.dir}}}
+  if(u.rcool>0)u.rcool--;
+  // arm aim, clamped to the side the mech faces
+  let a=uClampA(Math.atan2(ty-sy,tx-sx),u.dir,-1.35,1.1);
+  u.ang=a;
+  if(u.cool>0)u.cool-=fireRate;
+  if(fire&&u.cool<=0){u.cool+=URATE[7];if(u.cool<0)u.cool=0;uShoot(u,sx+Math.cos(a)*14,sy+Math.sin(a)*14,a,7)}
+  // jets
+  if(u.jet>0){u.jet--;u.fuel-=1;u.vy=Math.max(u.vy-0.45,-2.6);for(let q=0;q<2;q++){const x=Math.round(u.x-u.dir*4+(rnd()-0.5)*3),y=Math.round(u.y-12+3+rnd()*2);if(x>0&&y>0&&x<W&&y<H&&!type[y*W+x]){setCell(y*W+x,rnd()<0.5?FIREM:SMOKE);life[y*W+x]=14}}}
+  else if(sup&&u.fuel<100)u.fuel+=0.5;
+  // walking
+  const tv=want*0.42;u.vx+=(tv-u.vx)*(sup?0.22:0.04);if(Math.abs(u.vx)<0.01)u.vx=0;
+  const nx=u.x+u.vx,mv=Math.sign(u.vx);
+  if(mv){const fxc=Math.round(nx+mv*6),fy=Math.round(u.y);
+    if(fxc!==Math.round(u.x+mv*6)){let top=-1,hard=false;
+      for(let k=0;k<28;k++){const y=fy-k;if(blocks(fxc,y)){top=k;const t=type[y*W+fxc];if(t===WALL||mState[t]===SPECIAL||mHard[t]>=10||mVeh[t])if(k>3)hard=true}}
+      if(top<0)u.x=nx;
+      else if(top<=3){let ok=true;for(let k=top+1;k<28;k++)if(blocks(fxc,fy-k-1)){ok=false;break}if(ok){u.x=nx;u.y-=top+1}else u.vx=0}
+      else if(!hard){for(let k=0;k<28;k++){const y=fy-k;if(y>=0&&y<H&&blocks(fxc,y))smashCell(y*W+fxc,mv,1)}u.vx*=0.4}
+      else{u.vx=0;if(!ctl){if(sup&&top<26&&u.fuel>40)u.jet=26;else if(!u.jet){u.dir=-u.dir}}}}
+    else u.x=nx}
+  if(u.x<8){u.x=8;u.vx=0;if(!ctl)u.dir=1}if(u.x>W-9){u.x=W-9;u.vx=0;if(!ctl)u.dir=-1}
+  u.anim+=Math.abs(u.vx)*0.32;
+  uHeat(u)}
+/* ---- kaiju ---- */
+function kaijuStep(u){const s=u.s,ctl=u===ctrlU,h=56*s;const sup=uGround(u,9*s);
+  let want=0,bt=null;
+  if(ctl){want=(uKeys.r?1:0)-(uKeys.l?1:0);if(want)u.dir=want;else if(mouse.fire&&Math.abs(mouse.x-u.x)>4)u.dir=mouse.x>u.x?1:-1;if(mouse.fire)bt={x:mouse.x,y:mouse.y}}
+  else{if((frame+u.uid)%20===0)u.tgt=uTarget(u);const t=u.tgt;
+    if(t){const dx=t.x-u.x;if(Math.abs(dx)>6*s)u.dir=dx>0?1:-1;want=Math.abs(dx)>34*s?u.dir:0;
+      if(Math.abs(dx)<90*s&&u.bcool<=0){u.breath=80;u.bcool=300}if(u.breath>0)bt=t}
+    else{want=u.dir;if(rnd()<0.0015)u.dir=-u.dir}
+    if(u.x<26*s)u.dir=1;if(u.x>W-26*s)u.dir=-1}
+  if(u.bcool>0)u.bcool--;
+  if(ctl&&mouse.fire)u.breath=2;
+  // breath
+  if(u.breath>0){u.breath--;const mx=u.x+u.dir*25*s,my=u.y-42*s;let a=bt?Math.atan2(bt.y-my,bt.x-mx):(u.dir>0?0.25:Math.PI-0.25);
+    a=uClampA(a,u.dir,-0.9,1.1);
+    u.ba=a;const L=70*s;
+    for(let q=0;q<10;q++){const r=3+rnd()*L,an=a+(rnd()-0.5)*0.26*(0.4+r/L);const x=Math.round(mx+Math.cos(an)*r),y=Math.round(my+Math.sin(an)*r);if(x<1||y<1||x>=W-1||y>=H-1)continue;const j=y*W+x,t=type[j];
+      if(t===0||mState[t]===GAS){setCell(j,FIREM,1400);life[j]=(10+rnd()*20)|0;stamp[j]=fs}else if(t!==WALL){temp[j]=Math.min(3000,temp[j]+90);if(mFlam[t]>0)flags[j]|=BURN;if(mVeh[t]&&rnd()<0.05)damagePart(j)}
+      if(mState[t]===LIQUID||mState[t]===SOLID||mState[t]===POWDER){if(t===WALL||mHard[t]>8)break}}
+    for(const o of units){if(o===u||o.dead)continue;const ox=o.x-mx,oy=o.y-uH(o)*0.5-my,d=Math.hypot(ox,oy);if(d>L)continue;let df=Math.abs(Math.atan2(oy,ox)-a);if(df>Math.PI)df=2*Math.PI-df;if(df<0.22+6/(d+1))uHurt(o,2.2)}
+    for(const n of npcs){if(n.state==='dead')continue;const ox=n.x-mx,oy=n.y-n.h*0.5-my,d=Math.hypot(ox,oy);if(d>L)continue;let df=Math.abs(Math.atan2(oy,ox)-a);if(df>Math.PI)df=2*Math.PI-df;if(df<0.25+4/(d+1)){n.burn=120;n.hp-=1.2}}}
+  // walking: everything in front gets smashed aside, only walls stop it
+  const tv=want*0.17*Math.sqrt(s);u.vx+=(tv-u.vx)*0.1;
+  const fx0=Math.round(u.x+u.dir*22*s),nx=u.x+u.vx,fx1=Math.round(nx+u.dir*22*s);let blocked=false;
+  if(Math.abs(u.vx)>0.005&&fx1!==fx0&&Math.sign(u.vx)===u.dir){const fy=Math.round(u.y);
+    for(let y=fy-Math.round(h);y<=fy;y++){if(fx1<1||fx1>=W-1||y<0||y>=H)continue;const j=y*W+fx1,t=type[j];if(t===WALL&&y<fy-6*s){blocked=true;break}if(t&&t!==WALL)smashCell(j,u.dir,3)}}
+  if(blocked||fx1<2||fx1>W-3){u.vx=0;if(!ctl)u.dir=-u.dir}else u.x=nx;
+  // climb over rubble
+  {let c=0;while(c<2){let b=0;for(let x=Math.round(u.x-8*s);x<=Math.round(u.x+8*s);x+=2)if(blocks(x,Math.round(u.y)))b++;if(b<3)break;u.y-=1;c++}}
+  const prev=Math.sin(u.anim);u.anim+=Math.abs(u.vx)*0.09/Math.sqrt(s);
+  if(sup&&Math.abs(u.vx)>0.03&&((prev>0&&Math.sin(u.anim)<=0)||(prev<0&&Math.sin(u.anim)>=0))){// stomp
+    const near=Math.sin(u.anim+0.01)<0,fxs=Math.round(u.x+u.dir*(near?6:-5)*s),fy=Math.round(u.y),r=Math.round(4*s);
+    for(let dy=0;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>r*r)continue;const x=fxs+dx,y=fy+1+dy;if(x<1||y<1||x>=W-1||y>=H-1)continue;const j=y*W+x,t=type[j];if(t&&t!==WALL&&rnd()<0.5&&mState[t]===SOLID&&mHard[t]<30)flags[j]|=LOOSE}
+    for(const n of npcs){const d=Math.abs(n.x-fxs);if(d<40*s&&Math.abs(n.y-u.y)<10){n.vy-=0.9*(1-d/(40*s));n.vx+=(rnd()-0.5)*0.4;if(d<5*s){n.hp-=60}}}
+    for(const o of units){if(o!==u&&o.kind!=='kaiju'&&Math.abs(o.x-fxs)<30*s&&Math.abs(o.y-u.y)<10)o.vy-=0.6}}
+  // walkers run away; anything under its body gets trampled
+  const b=uBox(u);
+  if((frame&7)===0)for(const n of npcs){if(n.war||n.state==='dead')continue;const d=Math.abs(n.x-u.x);if(d<110*s&&(n.state==='walk'||n.state==='idle'||n.state==='flee')){n.state='flee';n.dir=n.x>u.x?1:-1;n.fleeT=80}}
+  for(const n of npcs){if(n.x>b[0]&&n.x<b[1]&&n.y>u.y-14*s&&n.y<=u.y+1&&n.state!=='dead'){n.hp-=2;n.vx+=u.dir*0.4;n.vy-=0.3}}
+  for(const o of units){if(o===u||o.dead||o.kind==='kaiju')continue;const ob=uBox(o);if(ob[1]>b[0]&&ob[0]<b[1]&&ob[3]>b[2]&&ob[2]<b[3]){uHurt(o,1.6);if(o.kind==='mech'){o.vx+=u.dir*0.3;o.vy-=0.15}}}
+  uHeat(u)}
+function updUnits(){if(!units.length)return;for(const u of units.slice()){if(u.dead)continue;if(u.hit>0)u.hit--;if(u.flash>0)u.flash--;
+  if(u.kind==='sentry')sentryStep(u);else if(u.kind==='mech')mechStep(u);else kaijuStep(u);
+  if(!u.dead&&u.y>=H-2&&u.x<2)uDie(u)}}
+/* ---- placing and control ---- */
+function addUnit(kind,cx,cy){if(units.length>=60)return null;
+  const u={kind,uid:uidN++,x:cx+0.5,y:cy,vx:0,vy:0,dir:repDir===2||repDir===3?-1:1,hit:0,flash:0,anim:0,cool:0,tgt:null};
+  if(kind==='sentry'){u.k=projKind;u.ang=u.dir>0?0:Math.PI;u.want=u.ang;u.hp=u.max=260}
+  else if(kind==='mech'){u.hp=u.max=700;u.ang=u.dir>0?0:Math.PI;u.jet=0;u.fuel=100;u.rcool=60;u.burst=0}
+  else{u.s=Math.max(1.2,Math.min(3,1.6+(brush-4)/10));u.hp=u.max=5000*u.s*u.s;u.breath=0;u.bcool=120;u.ba=0}
+  units.push(u);uTeamOf.set(u.uid,uTeam(u));return u}
+const UHELP={sentry:'You are aiming the sentry: point and hold the mouse button to fire. Pick its projectile in the top bar. Esc or right-click lets go.',
+  mech:'You are piloting the mech: A and D walk, W fires the jump jets, aim with the mouse and hold the button for the minigun, F fires rockets. Esc lets go.',
+  kaiju:'You are the kaiju: A and D stomp along, hold the mouse button to breathe fire at the pointer. Esc lets go.'};
+function uClaim(u){if(ctrlU===u){uRelease();return}ctrlU=u;if(typeof pilotRelease==='function')pilotRelease();mouse.down=false;
+  if(u.kind==='sentry'&&sel.kind==='tool'&&sel.tool==='sentry')u.k=projKind;
+  const ro=document.getElementById('readout');if(ro)ro.textContent=UHELP[u.kind]}
+function uRelease(){ctrlU=null;uKeys.l=uKeys.r=uKeys.u=uKeys.f=false;mouse.fire=false}
+function uFollow(){if(!ctrlU||ZOOM<=1.001)return;const tx=ctrlU.x-W/ZOOM/2,ty=ctrlU.y-uH(ctrlU)*0.5-H/ZOOM/2;VX+=(tx-VX)*0.12;VY+=(ty-VY)*0.12;clampView()}
+document.addEventListener('keydown',e=>{if(!ctrlU||(e.target.matches&&e.target.matches('input,textarea,select'))||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;let used=true;
+  if(k==='a'||k==='A'||k==='ArrowLeft')uKeys.l=true;else if(k==='d'||k==='D'||k==='ArrowRight')uKeys.r=true;else if(k==='w'||k==='W'||k==='ArrowUp')uKeys.u=true;
+  else if(k==='f'||k==='F')uKeys.f=true;else if(k==='Escape')uRelease();else used=false;
+  if(used){e.preventDefault();e.stopImmediatePropagation()}},true);
+document.addEventListener('keyup',e=>{const k=e.key;if(k==='a'||k==='A'||k==='ArrowLeft')uKeys.l=false;if(k==='d'||k==='D'||k==='ArrowRight')uKeys.r=false;if(k==='w'||k==='W'||k==='ArrowUp')uKeys.u=false;if(k==='f'||k==='F')uKeys.f=false},true);
+/* ---- drawing (pixel art in cells, through put) ---- */
+function uPx(u,dx,dy,c,g){const x=Math.round(u.x+dx*u.dir),y=Math.round(u.y-dy);uPxW(u,x,y,c,g)}
+function uPxW(u,x,y,c,g){
+  if(uStamp){if(x<1||y<1||x>=W-1||y>=H-1)return;const i=y*W+x,t=type[i];if(t===0||mState[t]===GAS||mState[t]===FIRE){setCell(i,uStamp);flags[i]|=LOOSE;temp[i]=uStamp===ASH?160:300;vx[i]=(rnd()-0.5)*2;vy[i]=-rnd()*1.5;stamp[i]=fs}return}
+  if(u.hit>2)c=mix(c,0xffffffff,0.3);put(x,y,c,g)}
+function uEll(u,cx,cy,rx,ry,c,band){const R=Math.ceil(rx),Q=Math.ceil(ry);if(rx<=0||ry<=0)return;
+  for(let dy=-Q;dy<=Q;dy++)for(let dx=-R;dx<=R;dx++){const e=(dx*dx)/(rx*rx)+(dy*dy)/(ry*ry);if(e>1)continue;let f=0.78+0.36*((dy+Q)/(2*Q||1));if(e>0.72)f*=0.84;
+    if(band&&((Math.round(cy+dy)%band)+band)%band===0)f*=0.72;uPx(u,cx+dx,cy+dy,scaleC(c,f))}}
+function uRect(u,x0,y0,x1,y1,c,g){for(let y=y0;y<=y1;y++){const f=0.82+0.3*(y-y0)/Math.max(1,y1-y0);for(let x=x0;x<=x1;x++)uPx(u,x,y,(y===y1||x===x0||x===x1)?scaleC(c,f*0.86):scaleC(c,f),g)}}
+function uLine(u,x0,y0,x1,y1,r,c){const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)*1.5));const R=Math.ceil(r);for(let s=0;s<=n;s++){const x=x0+(x1-x0)*s/n,y=y0+(y1-y0)*s/n;for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++)if(dx*dx+dy*dy<=r*r+0.5)uPx(u,x+dx,y+dy,dy>0?scaleC(c,1.12):c)}}
+const KC={hide:pkHex('#7a3b2e'),dark:pkHex('#4f241c'),belly:pkHex('#d39a62'),shell:pkHex('#2f2843'),shellHi:pkHex('#6a5a92'),horn:pkHex('#e8dcc0'),eye:pkHex('#ffe14a'),mouth:pkHex('#ff7a2a'),claw:pkHex('#f2e8d4')};
+const MC={body:pkHex('#6d7c8c'),dark:pkHex('#3b4550'),acc:pkHex('#ff8a1f'),glass:pkHex('#7fe0ff'),gun:pkHex('#2a2f35')};
+function kLeg(u,hx,ph,col){const s=u.s,lift=Math.max(0,Math.sin(ph))*3.5*s,st=Math.cos(ph)*5*s,X=hx*s;
+  uEll(u,X,15*s,7*s,9*s,col);uLine(u,X,9*s,X+st*0.6,3*s+lift,3.2*s,col);
+  const fx=X+st*0.6+2*s;uEll(u,fx,1.6*s+lift,6.5*s,2*s,col);for(let c=0;c<3;c++)uPx(u,fx+(4+c*1.3)*s,0.2+lift,KC.claw)}
+function drawKaiju(u){const s=u.s,ph=u.anim;
+  for(let k=0;k<=16;k++){const t=k/16,tx=(-8-t*28)*s,ty=(12-t*9)*s+Math.sin(frame*0.04+t*3)*2*t*s;uEll(u,tx,ty,(7-5.2*t)*s,(6-4.6*t)*s,k&1?KC.hide:scaleC(KC.hide,0.94))}
+  kLeg(u,-4,ph+Math.PI,KC.dark);
+  uEll(u,-1*s,27*s,13*s,16*s,KC.hide);
+  uEll(u,5*s,23*s,8.5*s,12*s,KC.belly,Math.max(2,Math.round(3*s)));
+  uEll(u,-6*s,32*s,11*s,13*s,KC.shell,Math.max(3,Math.round(4*s)));
+  for(let k=0;k<6;k++){const a=0.4+k*0.42,x=-6*s+Math.cos(a+1.2)*11*s,y=32*s+Math.sin(a+1.2)*13*s;uEll(u,x,y,1.4*s,1.8*s,KC.shellHi)}
+  kLeg(u,4,ph,KC.hide);
+  uLine(u,8*s,31*s,14*s,25*s,2*s,KC.hide);for(let c=0;c<3;c++)uPx(u,(15+c*0.8)*s,(24-c)*s,KC.claw);
+  uEll(u,11*s,39*s,6.5*s,7.5*s,KC.hide);
+  const open=u.breath>0?3*s:0.6*s;
+  uEll(u,19*s,41*s-open*0.4,6.5*s,2.6*s,KC.dark);
+  uEll(u,16*s,46*s,8.5*s,5.6*s,KC.hide);
+  if(u.breath>0)uEll(u,21*s,42.8*s,5*s,1.2*s+0.5,KC.mouth);
+  uPx(u,19*s,47.5*s,KC.eye,true);if(s>1.4)uPx(u,19*s+1,47.5*s,KC.eye,true);
+  uLine(u,12*s,50*s,7*s,55*s,1.2*s,KC.horn);uLine(u,7*s,55*s,2*s,56*s,0.8*s,KC.horn);
+  uLine(u,15*s,51*s,13*s,56*s,0.9*s,KC.horn);uLine(u,23*s,48*s,25*s,51*s,0.8*s,KC.horn)}
+function drawMech(u){const ph=u.anim;
+  for(const [p,c] of [[ph+Math.PI,MC.dark],[ph,MC.body]]){const sw=Math.sin(p),lift=Math.max(0,Math.cos(p))*2,kx=2+sw*2,fx=sw*4;
+    uLine(u,0,13,kx,7,1.6,c);uLine(u,kx,7,fx,1.5+lift,1.4,c);uRect(u,Math.round(fx)-2,Math.round(lift),Math.round(fx)+3,Math.round(lift)+1,MC.dark)}
+  uRect(u,-4,12,4,14,MC.dark);uRect(u,-6,15,6,24,MC.body);
+  for(let x=-6;x<=6;x++)uPx(u,x,17,MC.acc);uRect(u,2,19,5,22,MC.glass,true);
+  uRect(u,-2,25,3,27,MC.body);for(let x=0;x<=3;x++)uPx(u,x,26,MC.acc,true);
+  uRect(u,-7,24,-1,28,MC.dark);for(let x=-6;x<=-2;x+=2)uPx(u,x,28,0xff101010);
+  if(u.jet>0)for(let q=0;q<5;q++)uPx(u,-4+((rnd()*3)|0),11-q,FLPK[(rnd()*3)|0],true);
+  // gun arm along the aim (world angle)
+  const sx=u.x+u.dir*3,sy=u.y-20,ca=Math.cos(u.ang),sa=Math.sin(u.ang);
+  for(let k=0;k<=13;k++){const x=Math.round(sx+ca*k),y=Math.round(sy+sa*k);uPxW(u,x,y,k<5?MC.body:MC.gun);if(k<10){uPxW(u,Math.round(sx+ca*k-sa),Math.round(sy+sa*k+ca),k<5?scaleC(MC.body,0.8):MC.gun)}}
+  if(u.flash>0)uPxW(u,Math.round(sx+ca*15),Math.round(sy+sa*15),WHITE,true)}
+const SC1=pkHex('#5a6672'),SC2=pkHex('#2e353d'),SC3=pkHex('#ff4a3a');
+function drawSentry(u){const c=SC1,d=SC2;
+  uLine(u,0,4,-4,0,0.6,d);uLine(u,0,4,4,0,0.6,d);uLine(u,0,4,0,0,0.6,d);
+  uRect(u,-2,3,2,5,d);uEll(u,0,7,2.6,2.6,c);uPx(u,1,8,SC3,true);
+  const ox=u.x,oy=u.y-7,ca=Math.cos(u.ang),sa=Math.sin(u.ang),th=PROJ[u.k][0]>=8?1:0,L=PROJ[u.k][3]==='rail'?10:PROJ[u.k][3]==='mortar'?6:8;
+  for(let k=2;k<=L;k++){uPxW(u,Math.round(ox+ca*k),Math.round(oy+sa*k),MC.gun);if(th)uPxW(u,Math.round(ox+ca*k-sa),Math.round(oy+sa*k+ca),MC.gun)}
+  if(u.flash>0)uPxW(u,Math.round(ox+ca*(L+1)),Math.round(oy+sa*(L+1)),WHITE,true)}
+function uDraw(u){u.kind==='kaiju'?drawKaiju(u):u.kind==='mech'?drawMech(u):drawSentry(u)}
+function drawUnits(){for(const u of units)uDraw(u)}
+function drawUnitsHud(ctx){if(!units.length)return;ctx.save();
+  for(const u of units){const b=uBox(u),show=u===ctrlU||u.hp<u.max;if(!show)continue;const w=(b[1]-b[0])*SCX,x=b[0]*SCX,y=(b[2]-3)*SCY;
+    ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(x,y,w,Math.max(2,SCY*0.9));ctx.fillStyle=u.kind==='kaiju'?'#ff5a3a':'#7be38a';ctx.fillRect(x,y,w*Math.max(0,u.hp/u.max),Math.max(2,SCY*0.9))}
+  const u=ctrlU;if(u){const b=uBox(u);ctx.font=`600 ${Math.max(10,SCX*3.4)}px -apple-system,system-ui,sans-serif`;ctx.textAlign='center';const lx=u.x*SCX,ly=(b[2]-5)*SCY;
+    ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillText('YOU',lx+1,ly+1);ctx.fillStyle='#fff';ctx.fillText('YOU',lx,ly);
+    if(u.kind==='sentry'){const k=u.k,rl=PROJ[k][3]==='rail',m=PROJ[k][0],sp=uSpd(k);let x=u.x+Math.cos(u.ang)*9,y=u.y-7+Math.sin(u.ang)*9,vx0=Math.cos(u.ang)*sp,vy0=Math.sin(u.ang)*sp;
+      ctx.strokeStyle='rgba(255,226,160,.75)';ctx.lineWidth=Math.max(1,SCX*0.5);ctx.setLineDash([SCX*2,SCX*2]);ctx.beginPath();ctx.moveTo(x*SCX,y*SCY);
+      for(let s=0;s<60;s++){if(!rl)vy0+=0.06;const v=Math.hypot(vx0,vy0),dr=rl?1:1-0.0012*v/Math.sqrt(m);vx0*=dr;vy0*=dr;x+=vx0;y+=vy0;ctx.lineTo(x*SCX,y*SCY);if(x<0||x>W||y>H)break;const xi=x|0,yi=y|0;if(yi>0&&yi<H&&xi>0&&xi<W){const t=type[yi*W+xi];if(t&&mState[t]!==GAS&&mState[t]!==FIRE)break}}
+      ctx.stroke()}}
+  ctx.restore()}
+
 const DUST=def({name:'Dust',state:'powder',color:'#9a8f86',den:0.9});
 
 
@@ -1688,7 +1929,7 @@ function behave(i,x,y,t,b){
     case B_MOTOR:if(life[i]>0){life[i]--;mechPush(i,x,y,25)}return true;
     case B_TANK:{
       if(store[i]<6000){const d=(rnd()*4)|0,nx=x+DX8[d],ny=y+DY8[d];if(nx>=0&&ny>=0&&nx<W&&ny<H){const j=ny*W+nx,tb=type[j];if(fuelAt(tb,j)){store[i]+=mState[tb]===GAS?30:100;eatCell(j)}}}
-      if(store[i]>0&&temp[i]>450){const p=Math.min(10,2+store[i]/600);setCell(i,FIREM);temp[i]=1500;explode(x,y,p,false)}
+      if(store[i]>0&&temp[i]>450){const p=Math.min(10,2+store[i]/600);vHole(i);setCell(i,FIREM);temp[i]=1500;explode(x,y,p,false)}
       return true}
     case B_WTANK:{
       if(store[i]<6000){const d=(rnd()*4)|0,nx=x+DX8[d],ny=y+DY8[d];if(nx>=0&&ny>=0&&nx<W&&ny<H){const j=ny*W+nx,tb=type[j];if(tb===WATER||tb===SALTW){store[i]+=100;eatCell(j)}}}
@@ -1703,7 +1944,7 @@ function behave(i,x,y,t,b){
       if(type[fy*W+fx]===t)return true;
       if(++store[i]<(mWRate[t]||90)/fireRate)return true;store[i]=0;
       const ux=DIRX[d],uy=DIRY[d],k=(mWeap[t]||7)-1,md=PROJ[k][3],sx0=fx+ux,sy0=fy+uy;
-      for(let q=0;q<7;q++){const qx=fx+ux*q,qy=fy+uy*q;if(qx<0||qy<0||qx>=W||qy>=H)return true;const tq=type[qy*W+qx];if(tq&&!mVeh[tq]&&mState[tq]!==GAS&&mState[tq]!==FIRE&&mState[tq]!==LIQUID){store[i]=0;return true}}
+      for(let q=0;q<7;q++){const qx=fx+ux*q,qy=fy+uy*q;if(qx<0||qy<0||qx>=W||qy>=H)return true;const tq=type[qy*W+qx];if(tq&&mState[tq]!==GAS&&mState[tq]!==FIRE&&mState[tq]!==LIQUID){store[i]=0;return true}}
       if(md==='mortar')fireShot(sx0,sy0-(ux?1:0),ux*5.5,uy?uy*8:-7.5,k);
       else if(md==='rocket'){for(let r=0;r<2;r++)fireShot(sx0-ux*r*2,sy0-uy*r*2,ux*2.6+(rnd()-0.5)*0.2,uy*2.6-(ux?0.25:0)+(rnd()-0.5)*0.2,k)}
       else{const sp=md==='rail'?14:md==='mini'?12:md==='auto'?13:12,spr=md==='mini'?0.08:md==='auto'?0.03:0;const an=Math.atan2(uy,ux)+(rnd()-0.5)*spr;fireShot(sx0,sy0,Math.cos(an)*sp,Math.sin(an)*sp-(ux&&k===6?0.7:0),k)}
@@ -1943,6 +2184,7 @@ const vV=new Float32Array(N),vF=new Float32Array(N),vY=new Float32Array(N),vStat
 let carSpeed=4;try{const v=+localStorage.getItem('crucible.carspeed');if(v>=1&&v<=10)carSpeed=v}catch(e){}
 const VSTAT=['','driving','','no wheel is resting on the ground','blocked by something too tall to climb','it has no engine or motor','out of fuel: pour oil or methane onto the fuel tank','the engine needs air on at least one side','the motor has no power: put a battery against it','the steam engine needs steam, or a fuel tank and a water tank on the car','wrecked: its engines are destroyed'];
 const vFT=[],vWT=[],vEN=[];
+const vHoles=[];function vHole(i){if(vLab[i]&&vHoles.length<4000)vHoles.push(i)}
 function vPass(t){return t===0||mState[t]===GAS||mState[t]===FIRE||mState[t]===LIQUID}
 function vTake(list,amt){let got=0;for(const j of list){if(got>=amt)break;const m=Math.min(store[j],amt-got);store[j]-=m;got+=m}return got}
 function vMove(k,d,c){const i=vBuf[k],j=i+d;swap(i,j);const at=vAtt[i];vAtt[i]=vAtt[j];vAtt[j]=at;const pq=pil[i];pil[i]=pil[j];pil[j]=pq;vLab[j]=c;vLab[i]=0;vV[i]=0;vF[i]=0;vY[i]=0;vBuf[k]=j;if(vTN<N)vTouched[vTN++]=j}
@@ -1967,7 +2209,7 @@ function vRun(c,len){
     if(bh===B_TANK)vFT.push(i);else if(bh===B_WTANK)vWT.push(i);
     else if(bh===B_ENG||bh===B_STEAM||bh===B_MOTOR){vEN.push(i);if(life[i]>0){const d=aux[i]&3,sg=d===2||d===3?-1:1;if(aux[i]&4)turbo=1;thrust+=sg*(bh===B_ENG?((aux[i]&4)?2.2:1):bh===B_STEAM?0.8:0.6)}}
   }
-  let pid=0;for(let k=0;k<len;k++){const q=pil[vBuf[k]];if(q>pid)pid=q}
+  let pid=0;for(let k=0;k<len;k++){const q=pil[vBuf[k]];if(q>pid&&q<251)pid=q}
   if(pid){pilotScan(pid,len);const dr=pid===pilot.id?pilotDrive():0;thrust=dr*Math.max(1,Math.abs(thrust))}
   else if(thrust){for(let k=0;k<len;k++){const i=vBuf[k];if(mWeap[type[i]]&&life[i]<20)life[i]=20}}
   for(const e of vEN){const bh=mBeh[type[e]];
@@ -2044,9 +2286,12 @@ function pressureStep(){
   if(nx1<0){pbx1=-1;pbx0=W;pby0=H;pby1=-1}else{pbx0=nx0;pbx1=nx1;pby0=ny0;pby1=ny1}
 }
 function vehicleStep(){
+  // cells next to a part that was just knocked out of a moving vehicle: pieces cut off from the wheels become loose wreckage
+  let cand=null;if(vHoles.length){cand=[];for(const h of vHoles){const x=h%W;for(const j of [x<W-1?h+1:-1,x>0?h-1:-1,h+W<N?h+W:-1,h-W])if(j>=0&&mVeh[type[j]]&&!(flags[j]&LOOSE))cand.push(j)}vHoles.length=0}
   for(let k=0;k<vTN;k++)vLab[vTouched[k]]=0;vTN=0;
   let nc=0;
-  for(const seed of [WHEEL,BOULDER])for(let s=type.indexOf(seed);s!==-1;s=type.indexOf(seed,s+1)){
+  for(let pass=0;pass<3;pass++){const arr=pass<2?type:pil,seed=pass===0?WHEEL:pass===1?BOULDER:255;
+  for(let s=arr.indexOf(seed);s!==-1;s=arr.indexOf(seed,s+1)){if(pass===2&&!mVeh[type[s]]){pil[s]=0;continue}
     if(vLab[s]||(flags[s]&LOOSE))continue;
     const c=++nc;let sp=0,len=0,big=false;
     vStk[sp++]=s;vLab[s]=c;if(vTN<N)vTouched[vTN++]=s;
@@ -2069,7 +2314,12 @@ function vehicleStep(){
       if(ext){let n=pl;for(let k=pl;k<len;k++){const i=vBuf[k];if(vAtt[i])vBuf[n++]=i;else vLab[i]=0}len=n}}
     vRun(c,len);
     for(let k=pl;k<len;k++)vAtt[vBuf[k]]=1;
-  }
+  }}
+  if(cand){const seen=new Set();for(const j0 of cand){if(vLab[j0]||seen.has(j0)||!mVeh[type[j0]]||(flags[j0]&LOOSE))continue;
+    const st=[j0],part=[];seen.add(j0);let big=false;
+    while(st.length){const i=st.pop();part.push(i);if(part.length>VCAP){big=true;break}const x=i%W;
+      for(const j of [x<W-1?i+1:-1,x>0?i-1:-1,i+W<N?i+W:-1,i-W]){if(j<0||seen.has(j)||vLab[j])continue;const tj=type[j];if(!mVeh[tj]||(flags[j]&LOOSE))continue;seen.add(j);st.push(j)}}
+    if(big)continue;for(const i of part)pil[i]=0;pil[j0]=255}}
 }
 
 function step(){
@@ -2085,6 +2335,7 @@ function step(){
   if(frame&1)heatPass();
   updParticles();
   updNPCs();
+  updUnits();
 }
 /* ================= Rendering ================= */
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -2260,6 +2511,7 @@ function render(){
     buf[i]=c;gbuf[i]=c}
   if(pressView&&pbx1>=0){for(let y=pby0;y<=pby1;y++)for(let x=pbx0;x<=pbx1;x++){const i=y*W+x,p=PR[i];if(p>0.05){const f=Math.min(1,p/8);sbuf[i]=withA(mix(0xffffd040,0xffff40c0,f),Math.min(210,60+p*25))}}}
   for(const n of npcs)drawNPC(n);
+  drawUnits();
   // compose
   ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;if(canFilter)ctx.filter='none';
   ctx.drawImage(bgC,0,0);
@@ -2298,6 +2550,7 @@ function render(){
   if(mouse.aim){const pts=aimPath();if(pts.length>1){ctx.save();ctx.strokeStyle='rgba(255,226,160,0.85)';ctx.lineWidth=Math.max(1,SCX*0.5);ctx.setLineDash([SCX*2,SCX*2]);ctx.beginPath();ctx.moveTo(pts[0][0]*SCX,pts[0][1]*SCY);for(const q of pts)ctx.lineTo(q[0]*SCX,q[1]*SCY);ctx.stroke();ctx.restore()}}
   if(war.on)drawWar(ctx);
   drawPilot(ctx);
+  drawUnitsHud(ctx);
   if(mouse.line){const le=lineEnd();ctx.save();ctx.strokeStyle=mouse.lineBtn===2?'rgba(255,90,60,1)':'rgba(127,196,255,1)';ctx.globalAlpha=0.5;ctx.lineCap='round';ctx.lineWidth=Math.max(1,brush*2-1)*SCX;ctx.beginPath();ctx.moveTo((mouse.line.x0+0.5)*SCX,(mouse.line.y0+0.5)*SCY);ctx.lineTo((le[0]+0.5)*SCX,(le[1]+0.5)*SCY);ctx.stroke();ctx.restore()}
   ctx.setTransform(1,0,0,1,0,0);
   if(hi&&!hv)ctx.drawImage(vigC,0,0);
@@ -2374,8 +2627,8 @@ function drawNPC(n){
 /* ================= Input & tools ================= */
 const mouse={x:0,y:0,px:0,py:0,in:false,down:false,btn:0,dx:0,dy:0,started:false};
 let brush=4,overwrite=false,repDir=0,repDel=1,placeMode='auto',sel={kind:'mat',id:SAND};
-const TOOLS=[['pilot','Drive vehicle'],['aircannon','Air cannon'],['boulder','Boulder'],['launch','Launcher'],['tank','Battle tank'],['tank2','Fast tank'],['trackset','Race track'],['car','Ready-made car'],['sport','Sports car'],['erase','Eraser'],['heat','Heat'],['cool','Cool'],['wind','Wind'],['spark','Spark'],['npc','Walker'],['neutron','Neutrons'],['gamma','Gamma rays'],['ignite','Lighter']];
-const TOOLINFO={pilot:'Click any vehicle to drive it yourself. Left and right arrows drive, up and down raise or lower its gun, F fires, Esc lets go. A tank you place is yours to drive straight away. Zoom in and the view follows you.',aircannon:'Click where the back of the cannon should go: a hard metal barrel with a battery-powered compressor, a burst valve and a boulder inside. The compressor builds pressure until the valve bursts at about 7 atmospheres and the blast fires the boulder out of the barrel the way the arrow points. The brush size sets how big it is.',boulder:'Click to drop a round boulder, as big as the brush. It moves as one solid piece: it falls, rolls and gets shoved by pressure and blasts.',tank2:'Click to drop a fast tank: a lower turret, a longer gun and a turbocharged engine, so it is much quicker than the battle tank. Fuelled and driving the way the arrow points; its cannon fires while the engine runs.',tank:'Click to drop an armoured tank on tracks with its bottom at the pointer, fuelled and driving the way the arrow points. Its cannon fires an explosive shell forward about every second and a half while the engine runs. The brush size sets how big it is.',launch:'Ballistics: press where the shot starts and drag toward the target. A longer drag fires faster, and the dashed line shows the path. Pick the projectile in the top bar: light, medium or heavy rounds that punch through things, a mortar shell that arcs high and explodes, a salvo of six rockets that burn and leave smoke, a 20 mm autocannon or minigun that keeps firing toward the pointer while you hold the button, or a railgun slug that flies dead straight and goes through almost anything. Gravity and air drag bend its path. It slows in water and sand, punches through soft materials, chips through stone, and stops or bounces off hard metals. The bottom bar reports how far it got.',trackset:'Click to build a toy race track starting at the pointer: a start platform with a sports car on it, a steep drop, a strip of boosters, a jump ramp and a landing run. The brush size sets how big it is.',sport:'Click to drop a low red sports car with a big rear engine, already fuelled. It is much faster than the ready-made car and drives the way the arrow points. The brush size sets how big it is.',car:'Click to drop a finished, fuelled car with its bottom at the pointer. It drives the way the arrow points (left or right). The brush size sets how big it is. Build onto it with any solid blocks.',erase:'Removes material and walkers. Right drag also erases.',heat:'Warms everything under the brush.',cool:'Chills everything under the brush.',wind:'Drag to push powders, liquids, gases and walkers.',
+const TOOLS=[['pilot','Drive vehicle'],['aircannon','Air cannon'],['boulder','Boulder'],['launch','Launcher'],['tank','Battle tank'],['tank2','Fast tank'],['trackset','Race track'],['car','Ready-made car'],['sport','Sports car'],['erase','Eraser'],['heat','Heat'],['cool','Cool'],['wind','Wind'],['spark','Spark'],['npc','Walker'],['sentry','Sentry turret'],['mech','Mech'],['kaiju','Kaiju'],['neutron','Neutrons'],['gamma','Gamma rays'],['ignite','Lighter']];
+const TOOLINFO={sentry:'Click to set down a sentry turret. It picks out the nearest kaiju or walker on its own and fires the projectile chosen in the top bar (any of the launcher weapons), aiming for gravity and air drag. Click a sentry with this tool to take it over: it then aims at the pointer and fires while you hold the button. Esc or right-click lets go.',mech:'Click to drop a walking battle mech with a minigun arm, a shoulder rocket pod and jump jets. On its own it hunts kaijus. Click one with this tool (or Drive vehicle) to pilot it: A and D walk, W fires the jets, aim with the mouse and hold to shoot, F launches rockets.',kaiju:'Click to unleash a giant kaiju, an original monster with a horned head and an armoured back. It smashes through anything but walls, stomps, breathes fire at machines and walkers, and takes a lot of firepower to bring down. The brush size sets how big it is. Click it with this tool to control it yourself.',pilot:'Click any vehicle to drive it yourself. Left and right arrows drive, up and down raise or lower its gun, F fires, Esc lets go. A tank you place is yours to drive straight away. Zoom in and the view follows you.',aircannon:'Click where the back of the cannon should go: a hard metal barrel with a battery-powered compressor, a burst valve and a boulder inside. The compressor builds pressure until the valve bursts at about 7 atmospheres and the blast fires the boulder out of the barrel the way the arrow points. The brush size sets how big it is.',boulder:'Click to drop a round boulder, as big as the brush. It moves as one solid piece: it falls, rolls and gets shoved by pressure and blasts.',tank2:'Click to drop a fast tank: a lower turret, a longer gun and a turbocharged engine, so it is much quicker than the battle tank. Fuelled and driving the way the arrow points; its cannon fires while the engine runs.',tank:'Click to drop an armoured tank on tracks with its bottom at the pointer, fuelled and driving the way the arrow points. Its cannon fires an explosive shell forward about every second and a half while the engine runs. The brush size sets how big it is.',launch:'Ballistics: press where the shot starts and drag toward the target. A longer drag fires faster, and the dashed line shows the path. Pick the projectile in the top bar: light, medium or heavy rounds that punch through things, a mortar shell that arcs high and explodes, a salvo of six rockets that burn and leave smoke, a 20 mm autocannon or minigun that keeps firing toward the pointer while you hold the button, or a railgun slug that flies dead straight and goes through almost anything. Gravity and air drag bend its path. It slows in water and sand, punches through soft materials, chips through stone, and stops or bounces off hard metals. The bottom bar reports how far it got.',trackset:'Click to build a toy race track starting at the pointer: a start platform with a sports car on it, a steep drop, a strip of boosters, a jump ramp and a landing run. The brush size sets how big it is.',sport:'Click to drop a low red sports car with a big rear engine, already fuelled. It is much faster than the ready-made car and drives the way the arrow points. The brush size sets how big it is.',car:'Click to drop a finished, fuelled car with its bottom at the pointer. It drives the way the arrow points (left or right). The brush size sets how big it is. Build onto it with any solid blocks.',erase:'Removes material and walkers. Right drag also erases.',heat:'Warms everything under the brush.',cool:'Chills everything under the brush.',wind:'Drag to push powders, liquids, gases and walkers.',
  spark:'Sends current into conductors such as wire, metals, salt water and noble gases. Lights flammable things.',npc:'Drops little walkers that wander, swim, climb small steps and get hurt by heat, cold, acid, poison gas, radiation, current and big falls.',
  neutron:'Fires neutrons. They split uranium and plutonium, which release more neutrons. Boron, cadmium and gadolinium soak them up; water and graphite slow them down.',gamma:'Fires gamma rays. Dense materials such as lead stop them; they heat what they hit and hurt walkers.',ignite:'Sets flammable things alight.'};
 function worldFromEvent(e){const r=cv.getBoundingClientRect();return[VX+(e.clientX-r.left)/r.width*W/ZOOM,VY+(e.clientY-r.top)/r.height*H/ZOOM]}
@@ -2387,6 +2640,9 @@ cv.addEventListener('pointerdown',e=>{
   cv.setPointerCapture(e.pointerId);e.preventDefault();
   if(e.pointerType==='touch'){touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touches.size===2){mouse.down=false;pinch=pinchState();pinch.z=ZOOM;return}if(touches.size>2)return}
   if(e.button===1){pan={x:e.clientX,y:e.clientY,vx:VX,vy:VY};cv.style.cursor='grabbing';return}
+  if(ctrlU&&!e.altKey&&!e.shiftKey&&(e.button===0||e.button===2)){const [x,y]=cellFromEvent(e);mouse.x=mouse.px=x;mouse.y=mouse.py=y;mouse.in=true;mouse.down=false;
+    if(e.button===2){uRelease();return}const u=uNear(x,y);if(u===ctrlU){uRelease();return}
+    if(u&&sel.kind==='tool'&&['pilot','sentry','mech','kaiju'].includes(sel.tool)){uClaim(u);return}mouse.fire=true;return}
   if(war.on&&e.button===0&&!e.altKey){const [x,y]=cellFromEvent(e);mouse.x=mouse.px=x;mouse.y=mouse.py=y;const s=warCanAim()?warActive():null;if(s){mouse.aim={x0:Math.round(s.x),y0:Math.round(s.y-s.h*0.6)};mouse.in=true}mouse.down=false;return}
   pushUndo();const [x,y]=cellFromEvent(e);mouse.x=mouse.px=x;mouse.y=mouse.py=y;
   if(sel.kind==='tool'&&sel.tool==='launch'&&e.button===0){mouse.aim={x0:x,y0:y};mouse.down=false;mouse.in=true;return}
@@ -2401,7 +2657,7 @@ function lineEnd(){const L=mouse.line;let dx=mouse.x-L.x0,dy=mouse.y-L.y0;const 
 function finishLine(){const L=mouse.line;if(!L)return;const [x1,y1]=lineEnd(),erase=L&&mouse.lineBtn===2;mouse.line=null;
   const dist=Math.max(Math.abs(x1-L.x0),Math.abs(y1-L.y0)),n=Math.max(1,Math.ceil(dist/Math.max(1,brush*0.5)));mouse.started=true;
   for(let s=0;s<=n;s++)stampAt(Math.round(L.x0+(x1-L.x0)*s/n),Math.round(L.y0+(y1-L.y0)*s/n),erase);mouse.started=false}
-function endPtr(e){if(mouse.line)finishLine();if(mouse.aim){const w=war.on&&warCanAim();fireAim();if(w)warFired()}touches.delete(e.pointerId);if(touches.size<2)pinch=null;if(pan&&e.button===1){pan=null;cv.style.cursor=''}if(!pan)mouse.down=false}
+function endPtr(e){mouse.fire=false;if(mouse.line)finishLine();if(mouse.aim){const w=war.on&&warCanAim();fireAim();if(w)warFired()}touches.delete(e.pointerId);if(touches.size<2)pinch=null;if(pan&&e.button===1){pan=null;cv.style.cursor=''}if(!pan)mouse.down=false}
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
 cv.addEventListener('pointercancel',()=>{mouse.down=false});
 cv.addEventListener('pointerleave',()=>{mouse.in=false});
@@ -2422,14 +2678,15 @@ function stampAt(cx,cy,erase){
   if(kind==='tool'&&tool==='sport'){if(mouse.started)placeSport(cx,cy);return}
   if(kind==='tool'&&tool==='trackset'){if(mouse.started)placeTrack(cx,cy);return}
   if(kind==='tool'&&tool==='tank'){if(mouse.started){const id=pilot.next++;if(pilot.next>250)pilot.next=3;placeTank(cx,cy,false,id);pilot.id=id;pilot.elev=8}return}
-  if(kind==='tool'&&tool==='pilot'){if(mouse.started){mouse.started=false;if(!pilotClaim(cx,cy))pilotRelease()}return}
+  if(kind==='tool'&&(tool==='sentry'||tool==='mech'||tool==='kaiju')){if(mouse.started){mouse.started=false;const u=uNear(cx,cy);if(u){uClaim(u);return}const n=addUnit(tool,cx,cy);const ro=document.getElementById('readout');if(n&&ro)ro.textContent=(tool==='kaiju'?'A kaiju is loose!':tool==='mech'?'Mech deployed.':'Sentry set down.')+' Click it with this tool to take control.'}return}
+  if(kind==='tool'&&tool==='pilot'){if(mouse.started){mouse.started=false;const u=uNear(cx,cy);if(u){uClaim(u);return}if(!pilotClaim(cx,cy))pilotRelease()}return}
   if(kind==='tool'&&tool==='aircannon'){if(mouse.started)placeAirCannon(cx,cy);return}
   if(kind==='tool'&&tool==='boulder'){if(mouse.started)placeBoulder(cx,cy);return}
   if(kind==='tool'&&tool==='tank2'){if(mouse.started){const id=pilot.next++;if(pilot.next>250)pilot.next=3;placeTank(cx,cy,true,id);pilot.id=id;pilot.elev=8}return}
   if(kind==='tool'&&tool==='npc'){if(mouse.started||npcTimer++%14===0)addNPC(cx,cy);return}
   const r=brush-1,r2=(r+0.5)*(r+0.5);
   if(kind==='tool'&&(tool==='neutron'||tool==='gamma')){const n=1+((brush*brush)/12|0);for(let k=0;k<n;k++){const a=rnd()*6.28,d=rnd()*r;emit((cx+Math.cos(a)*d)|0,(cy+Math.sin(a)*d)|0,tool==='neutron'?1:0,tool==='neutron'?1.7:3)}return}
-  if(kind==='tool'&&tool==='erase'){for(let k=npcs.length-1;k>=0;k--){const n=npcs[k];if(Math.abs(n.x-cx)<=r+1.5&&n.y-n.h*0.4>=cy-r-4&&n.y-n.h*0.4<=cy+r+4)npcs.splice(k,1)}}
+  if(kind==='tool'&&tool==='erase'){for(let k=units.length-1;k>=0;k--){const b=uBox(units[k]);if(cx+r+1>=b[0]&&cx-r-1<=b[1]&&cy+r+1>=b[2]&&cy-r-1<=b[3]){if(ctrlU===units[k])uRelease();units.splice(k,1)}}for(let k=npcs.length-1;k>=0;k--){const n=npcs[k];if(Math.abs(n.x-cx)<=r+1.5&&n.y-n.h*0.4>=cy-r-4&&n.y-n.h*0.4<=cy+r+4)npcs.splice(k,1)}}
   if(kind==='tool'&&tool==='wind'){for(const n of npcs){if(Math.abs(n.x-cx)<=r+2&&Math.abs(n.y-n.h*0.4-cy)<=r+4){n.vx+=mouse.dx*0.25;n.vy+=mouse.dy*0.25}}}
   let fill=1;if(kind==='mat'){const st=mState[sel.id];fill=st===POWDER?0.75:st===GAS?0.5:st===FIRE?0.6:1}
   for(let dy=-r;dy<=r;dy++){const y=cy+dy;if(y<0||y>=H)continue;
@@ -2442,7 +2699,7 @@ function stampAt(cx,cy,erase){
         if(o.lockT!==undefined)temp[i]=o.lockT;
         continue}
       switch(tool){
-        case 'erase':type[i]=0;flags[i]=0;temp[i]=AMB;vx[i]=vy[i]=0;life[i]=0;aux[i]=0;elec[i]=0;break;
+        case 'erase':if(mVeh[type[i]])vHole(i);type[i]=0;flags[i]=0;temp[i]=AMB;vx[i]=vy[i]=0;life[i]=0;aux[i]=0;elec[i]=0;break;
         case 'heat':temp[i]=Math.min(8000,temp[i]+(temp[i]<300?6:temp[i]*0.02));break;
         case 'cool':temp[i]=Math.max(-273,temp[i]-(temp[i]>300?temp[i]*0.02:6));break;
         case 'wind':if(type[i]&&!mStatic[type[i]]||(flags[i]&LOOSE)){vx[i]=Math.max(-8,Math.min(8,vx[i]+mouse.dx*0.4));vy[i]=Math.max(-8,Math.min(8,vy[i]+mouse.dy*0.4))}break;
@@ -2580,11 +2837,12 @@ function selectMat(id){sel={kind:'mat',id};refreshSel()}
 function selectTool(t){sel={kind:'tool',tool:t};refreshSel()}
 function stateName(id){return['empty','solid','powder','liquid','gas','fire','device'][mState[id]]}
 function refreshSel(){
+  if(ctrlU&&!(sel.kind==='tool'&&['pilot','sentry','mech','kaiju'].includes(sel.tool)))uRelease();
   document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',sel.kind==='tool'&&b.dataset.tool===sel.tool&&(b.dataset.proj===undefined||+b.dataset.proj===projKind)));
   document.querySelectorAll('.mat[data-id],.el[data-z]').forEach(b=>{const on=sel.kind==='mat'&&(b.dataset.id?+b.dataset.id===sel.id:M[sel.id].el&&M[sel.id].el.z===+b.dataset.z);b.classList.toggle('on',on)});
   const card=$('selCard');
   if(sel.kind==='tool'){const n=TOOLS.find(t=>t[0]===sel.tool)[1];card.innerHTML=`<div class="sw" style="background:var(--panel2);color:var(--ink)">${n[0]}</div><div><h2>${n}</h2><div class="meta">Tool</div></div><p class="notes">${TOOLINFO[sel.tool]}</p>`;
-    $('dirCard').hidden=sel.tool!=='car'&&sel.tool!=='sport'&&sel.tool!=='tank'&&sel.tool!=='tank2'&&sel.tool!=='aircannon';$('placeCard').hidden=true;$('projCard').hidden=sel.tool!=='launch';updChip();return}
+    $('dirCard').hidden=sel.tool!=='mech'&&sel.tool!=='kaiju'&&sel.tool!=='car'&&sel.tool!=='sport'&&sel.tool!=='tank'&&sel.tool!=='tank2'&&sel.tool!=='aircannon';$('placeCard').hidden=true;$('projCard').hidden=sel.tool!=='launch'&&sel.tool!=='sentry';updChip();return}
   const o=M[sel.id],e=o.el;
   const meta=[stateName(sel.id)];
   if(e){meta.unshift(`#${e.z} ${CATS[e.cat][0].toLowerCase()}`)}
@@ -2641,9 +2899,9 @@ const GROUPS=[
   ['react','Reactive',['Gunpowder','Nitroglycerin','C-4','Thermite','Fuse','Methane','Acid','Hydrofluoric acid','Lye','Rust','Hydrogen','Oxygen','Fluorine','Chlorine','Bromine','Sodium','Potassium','Caesium','Phosphorus','Magnesium','Liquid nitrogen','Liquid oxygen']],
   ['elec','Electronics',['Wire','Battery','Clock','Repeater','NOT gate','Particle accelerator','Lamp','Heat coil','Heater','Cooler','Neon','Argon','Mercury']],
   ['mach','Machines',['@pilot','@aircannon','@boulder','Compressor','Burst valve','Boulder','@car','@sport','@tank','@tank2','@trackset','Cannon','Armor plate','Track','Booster','Chassis','Body panel','Wheel','Engine','Steam engine','Electric motor','Fuel tank','Water tank','Gear','Conveyor belt','Fan','Pump','Drill','Generator','Battery','Wire','Lamp','Oil','Methane','Water']],
-  ['weap','Weapons',['@pilot','@w:0','@w:1','@w:2','@w:5','@w:7','@w:8','@w:3','@w:4','@aircannon','@boulder','@tank','@tank2','Wreckage','Cannon','Minigun mount','Autocannon mount','Rocket pod','Mortar tube','Railgun mount','Armor plate','Gunpowder','C-4','Nitroglycerin','Thermite']],
+  ['weap','Weapons',['@pilot','@sentry','@mech','@kaiju','@w:0','@w:1','@w:2','@w:5','@w:7','@w:8','@w:3','@w:4','@aircannon','@boulder','@tank','@tank2','Wreckage','Cannon','Minigun mount','Autocannon mount','Rocket pod','Mortar tube','Railgun mount','Armor plate','Gunpowder','C-4','Nitroglycerin','Thermite']],
   ['nuke','Nuclear',['Uranium','Plutonium','Thorium','Radium','Polonium','Radon','Californium','Nuclear waste','Particle accelerator','Antimatter','@neutron','@gamma','Lead','Boron','Cadmium','Carbon','Water']],
-  ['life','Life',['@npc','Seed','Tree seed','Dirt','Grass','Water','Plant','Root','Stem','Leaf','Flower','Trunk','Dead plant','Wood','Clone','Void']],
+  ['life','Life',['@npc','@kaiju','Seed','Tree seed','Dirt','Grass','Water','Plant','Root','Stem','Leaf','Flower','Trunk','Dead plant','Wood','Clone','Void']],
   ['tools','Tools',['@launch','@erase','@heat','@cool','@wind','@spark','@ignite','@npc','@neutron','@gamma']],
   ['custom','Custom',null],
 ];
@@ -2683,10 +2941,10 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElemen
 $('menu').addEventListener('wheel',e=>{const m=$('menu');if(m.scrollWidth>m.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){m.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
 $('menu').addEventListener('scroll',()=>{closeOther('')});
 const WNAMES=['Pellet gun','Rifle','Heavy rifle','Mortar','Rocket salvo','20 mm autocannon','','Minigun','Railgun'];
-function setProj(k){projKind=k;[...$('projSeg').children].forEach(c=>c.classList.toggle('on',+c.dataset.k===k));refreshSel()}
+function setProj(k){projKind=k;if(ctrlU&&ctrlU.kind==='sentry')ctrlU.k=k;[...$('projSeg').children].forEach(c=>c.classList.toggle('on',+c.dataset.k===k));refreshSel()}
 function matBtn(n){
   if(n.startsWith('@w:')){const k=+n.slice(3);return `<button class="mat" data-tool="launch" data-proj="${k}"><i style="background:#ffe2a0"></i>${esc(WNAMES[k])}</button>`}
-  if(n[0]==='@'){const t=n.slice(1);const name=TOOLS.find(x=>x[0]===t)[1];const col={pilot:'#0a84ff',aircannon:'#5f7a8c',boulder:'#8a8580',tank2:'#6b6a3a',tank:'#4b5a3a',launch:'#ffe2a0',trackset:'#ff7a1a',sport:'#d4202a',car:'#a83232',npc:'#e8c27a',neutron:'#82afff',gamma:'#c8ffaa',erase:'#3a3d46',heat:'#ff7a2f',cool:'#7fd0ff',wind:'#cfd8e6',spark:'#fff27a',ignite:'#ffb02e'}[t]||'#999';return `<button class="mat" data-tool="${t}"><i style="background:${col}"></i>${name}</button>`}
+  if(n[0]==='@'){const t=n.slice(1);const name=TOOLS.find(x=>x[0]===t)[1];const col={sentry:'#5a6672',mech:'#ff8a1f',kaiju:'#7a3b2e',pilot:'#0a84ff',aircannon:'#5f7a8c',boulder:'#8a8580',tank2:'#6b6a3a',tank:'#4b5a3a',launch:'#ffe2a0',trackset:'#ff7a1a',sport:'#d4202a',car:'#a83232',npc:'#e8c27a',neutron:'#82afff',gamma:'#c8ffaa',erase:'#3a3d46',heat:'#ff7a2f',cool:'#7fd0ff',wind:'#cfd8e6',spark:'#fff27a',ignite:'#ffb02e'}[t]||'#999';return `<button class="mat" data-tool="${t}"><i style="background:${col}"></i>${name}</button>`}
   const i=typeof n==='number'?n:nm(n);if(i<0)return'';return `<button class="mat" data-id="${i}"><i style="background:${rgbCss(i)}"></i>${esc(M[i].name)}</button>`;
 }
 function renderPane(){
@@ -2877,7 +3135,7 @@ function clearAll(){
   pushUndo();
   type.fill(0);temp.fill(AMB);flags.fill(0);store.fill(0);PR.fill(0);pbx0=W;pby0=H;pbx1=-1;pby1=-1;vx.fill(0);vy.fill(0);life.fill(0);aux.fill(0);elec.fill(0);ecool.fill(0);
   if(typeof PW!=='undefined')PW.fill(0);if(typeof PS!=='undefined')PS.fill(0);
-  npcs.length=0;pn=0;flashes.length=0;
+  npcs.length=0;units.length=0;uRelease();pn=0;flashes.length=0;
   buildWalls();
 }
 $('clear').addEventListener('click',clearAll);
@@ -3408,7 +3666,7 @@ function pilotFire(){const inf=pilotInfo();if(!inf||inf.mx<0||performance.now()<
   for(let q=0;q<4;q++){const x=Math.round(inf.mx+cx*2),y=Math.round(inf.my+cy*2);if(x>0&&y>0&&x<W&&y<H&&!type[y*W+x])setCell(y*W+x,SMOKE)}
   pilot.cool=performance.now()+900;if(war.on)warFired()}
 function pilotClaim(x0,y0){let s=-1;for(let r=0;r<=4&&s<0;r++)for(let dy=-r;dy<=r&&s<0;dy++)for(let dx=-r;dx<=r;dx++){const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H)continue;const i=y*W+x;if(mVeh[type[i]]){s=i;break}}
-  if(s<0)return false;const id=pil[s]>2?pil[s]:pilot.next++;if(pilot.next>250)pilot.next=3;
+  if(s<0)return false;const id=pil[s]>2&&pil[s]<251?pil[s]:pilot.next++;if(pilot.next>250)pilot.next=3;
   const st=[s],seen=new Set([s]);while(st.length){const i=st.pop();pil[i]=id;const x=i%W;
     for(const j of [x<W-1?i+1:-1,x>0?i-1:-1,i+W,i-W]){if(j<0||j>=N||seen.has(j))continue;const t=type[j];if(mVeh[t]||(vAtt[j]&&t)){seen.add(j);st.push(j)}}}
   pilot.id=id;pilot.elev=8;return true}
@@ -3434,14 +3692,14 @@ let last=performance.now(),fpsAcc=0,fpsN=0,fps=60,statT=0,slowN=0,autoQDone=fals
 function loop(now){
   const dt=now-last;last=now;fpsAcc+=dt;fpsN++;if(fpsAcc>500){fps=Math.round(1000*fpsN/fpsAcc);fpsAcc=0;fpsN=0;
     if(quality==='high'&&running&&!autoQDone&&statT>180){if(fps<30){if(++slowN>=3){autoQDone=true;setQuality('fast');const ro=document.getElementById('readout');if(ro)ro.textContent='Switched to Fast graphics to keep it smooth. Settings can switch it back.'}}else slowN=0}}
-  applyBrush();autoFire();warTick(dt);pilotFollow();
+  applyBrush();autoFire();warTick(dt);pilotFollow();uFollow();
   if(running){if(speed<1){acc+=speed;if(acc>=1){acc-=1;step()}}else for(let k=0;k<speed;k++)step()}
   if(!(fps<40&&(rSkip^=1)))render();
   if(++statT%30===0){let c=0;for(let i=0;i<N;i++)if(type[i])c++;$('stats').innerHTML=`<span><b>${fps}</b> fps</span><span><b>${c.toLocaleString()}</b> particles</span><span><b>${npcs.length}</b> walkers</span><span><b>${pn}</b> rays</span>`;if(mouse.in)readout()}
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__crucible={setZoom(z,x,y){ZOOM=z;VX=x;VY=y;clampView()},view:()=>[ZOOM,VX,VY],cellFromEvent,applyBrush,ACC,ANTI,STEM,LEAF,ROOT,FLOWER,get realPhysics(){return realPhysics},set realPhysics(v){realPhysics=v},quality:()=>quality,SCX:()=>SCX,undo,clearAll,step,type,temp,M,id,W,H,setCell,emit,npcs,addNPC,render,ELS,flags,LOOSE,registerCustom,sparkFrom,elec,life,aux,frame:()=>frame,pn:()=>pn,explode,get PW(){return PW},get PS(){return PS},shade,mPlant,plLight,DIRX,px,py,pvx,pvy,pk,pl,pnn:()=>pn,WALL};
+window.__crucible={setZoom(z,x,y){ZOOM=z;VX=x;VY=y;clampView()},view:()=>[ZOOM,VX,VY],cellFromEvent,applyBrush,ACC,ANTI,STEM,LEAF,ROOT,FLOWER,get realPhysics(){return realPhysics},set realPhysics(v){realPhysics=v},quality:()=>quality,SCX:()=>SCX,undo,clearAll,step,type,temp,M,id,W,H,setCell,emit,npcs,addNPC,render,ELS,flags,LOOSE,registerCustom,sparkFrom,elec,life,aux,frame:()=>frame,pn:()=>pn,explode,get PW(){return PW},get PS(){return PS},shade,mPlant,plLight,DIRX,px,py,pvx,pvy,pk,pl,pnn:()=>pn,WALL,units,addUnit,uClaim,uRelease,placeTank,mouse,uKeys,setBrush,get ctrlU(){return ctrlU},pil,vHole};
 window.__rigid={set:v=>realPhysics=v,rigidStep,ms:()=>rgLastMs};
 }
 </script>

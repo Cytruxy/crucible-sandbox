@@ -60,3 +60,11 @@ Switch **Sandbox / Warzone** in the top bar for a ready-made battlefield: rollin
 
 ## Driving a tank
 Place a **Battle tank** or **Fast tank**, or use **Drive vehicle** and click any vehicle. **← →** drive, **↑ ↓** raise or lower the gun, **F** fires, **Esc** lets go. Zoom in and the view follows you.
+
+## Sentries, mechs and the kaiju
+Find these in the **Weapons** tab.
+- **Sentry turret:** click to set one down. It aims at the nearest kaiju or walker by itself and fires whichever projectile is picked in the top bar. Click a sentry with the tool to take it over: it aims at the pointer and fires while you hold the button. **Esc** or right-click lets go.
+- **Mech:** a walking robot with a minigun arm, rocket pod and jump jets that hunts kaijus. Click one to pilot it: **A / D** walk, **W** jets, aim with the mouse and hold to shoot, **F** fires rockets.
+- **Kaiju:** a giant original monster that smashes through everything but walls, stomps and breathes fire. The brush size sets how big it is. Click it to control it: **A / D** stomp, hold the mouse to breathe fire.
+
+Tanks no longer leave pieces hanging in mid-air when parts are shot off, and a damaged gun no longer fires into its own wreckage.
