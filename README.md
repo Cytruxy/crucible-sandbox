@@ -1,6 +1,6 @@
 # Crucible
 
-A falling-sand physics sandbox that runs in your web browser. Pour powders, liquids and gases into a box, pick any of the 118 elements from a full periodic table, and watch heat, melting, boiling, burning, corrosion, explosions, radioactive decay and chain reactions play out.
+A falling-sand physics sandbox that runs in your web browser. Explore and dig through a world 8,192 cells wide and 2,176 deep with nine biomes, pour powders, liquids and gases, pick any of the 118 elements from a full periodic table, and watch heat, melting, boiling, burning, corrosion, explosions, radioactive decay and chain reactions play out.
 
 ## Download and play
 
@@ -20,7 +20,9 @@ No install is needed. It works offline. With an internet connection it also load
 - **Real physics mode:** solid blocks fall, float, sink and smash.
 - **Custom materials:** describe a made-up material in your own words and the game builds it.
 - **Seizure safe mode:** turns off flashes and flicker. Find it in the top bar.
-- **Big worlds:** Screen, Big or Huge, with zoom, pan and a mini map.
+- **A planet to dig up:** frozen peaks, pine forest, plains, ocean, jungle, mushroom vale, red canyon, desert and a volcano. Below them are caves, underground lakes, oil and gas pockets, crystal caverns, magma and veins of real elements. Every world comes from a seed you can share.
+- **UHD picture:** drawn at up to 4K with WebGL2: smooth outlines, light that reaches into caves, glowing lava and moving water.
+- **World sizes:** Classic, Big or Planet, with a mini map and a Travel menu.
 
 ## Building a car
 
@@ -39,12 +41,15 @@ Pick **Launcher** in the Tools tab, press where the shot starts and drag toward 
 | Draw | Left drag |
 | Erase | Right drag |
 | Straight line | Hold Shift and drag |
+| Dig | Press G, then left drag. Hard rock takes longer |
 | Zoom | Mouse wheel |
-| Move around when zoomed | Middle drag or arrow keys |
+| Move around | WASD, arrow keys or middle drag |
+| Whole world | 0 |
 | Brush size | Shift + wheel, or `[` and `]` |
 | Pause | Space |
 | Undo | Ctrl + Z |
 | Heat view | H |
+| Pressure view | B |
 | Hide the top bar | M |
 | Turn repeaters, gates and engines | R |
 
@@ -68,3 +73,8 @@ Find these in the **Weapons** tab.
 - **Kaiju:** a giant original monster that smashes through everything but walls, stomps and breathes fire. The brush size sets how big it is. Click it to control it: **A / D** stomp, hold the mouse to breathe fire.
 
 Tanks no longer leave pieces hanging in mid-air when parts are shot off, and a damaged gun no longer fires into its own wreckage.
+
+## Changing the game
+The game is one file, `index.html`, built from small modules in `src/`. Edit those, then run `python3 build.py`. `python3 tests/smoke.py` opens the result in headless Chrome and checks that nothing broke.
+
+How it stays fast: the world is split into 64 x 64 chunks and only chunks where something is happening are simulated. **Any code that writes to a cell must call `wake(i)` first.** That also lets undo keep a copy of only what changed.

@@ -1,0 +1,85 @@
+<div class="stage" id="stageEl"><canvas id="cv" aria-label="The world"></canvas><canvas id="ov" aria-hidden="true"></canvas></div>
+<header class="bar" id="menu" aria-label="Controls">
+  <div class="r1">
+    <h1 class="logo">Crucible</h1>
+    <div class="chip-sel" id="selChip" tabindex="0" aria-label="Selected material"></div>
+    <button class="btn" id="digBtn" data-tool="dig">Dig</button>
+    <div class="srch"><input id="msearch" type="search" placeholder="Find anything  ( / )" aria-label="Find a material" autocomplete="off" spellcheck="false"></div>
+    <span class="sp"></span>
+    <div class="seg" id="modeSeg" role="group" aria-label="Mode"><button data-mode="sandbox" class="on">Sandbox</button><button data-mode="war">Warzone</button></div>
+    <span class="vsep"></span>
+    <button class="btn" id="play">Pause</button>
+    <button class="btn" id="undo">Undo</button>
+    <button class="btn" id="clear">Clear all</button>
+    <span class="vsep"></span>
+    <button class="btn" id="travBtn" aria-haspopup="true">Travel</button>
+    <button class="btn" id="setBtn" aria-haspopup="true">Settings</button>
+  </div>
+  <div class="r2">
+    <nav class="tabs" id="tabs" aria-label="Material groups"></nav>
+    <span class="sp"></span>
+    <label class="brushbox">Brush <b id="bsv">4</b><input type="range" id="brush" min="1" max="60" value="4" aria-label="Brush size"></label>
+    <div class="stats" id="stats"></div>
+  </div>
+  <div id="tools"></div>
+</header>
+<div class="ctxbar" id="ctxbar">
+  <div class="ctx" id="dirCard" hidden><span>Direction</span><div class="seg" id="dirSeg"></div><span>Delay</span><div class="seg" id="delSeg"></div></div>
+  <div class="ctx" id="placeCard" hidden><span>Place as</span><div class="seg" id="placeSeg"></div></div>
+  <div class="ctx" id="projCard" hidden><span>Projectile</span><div class="seg" id="projSeg"></div><span>Rate of fire <b class="rofv">1×</b></span><input type="range" class="rof" min="1" max="16" step="1" value="4" aria-label="Rate of fire"></div>
+</div>
+<button class="mtoggle" id="mtoggle" aria-label="Hide menu">Hide</button>
+<div class="fly" id="fly" role="menu" aria-label="Materials"><section class="pane" id="pane"></section></div>
+<div class="fly" id="srchFly" aria-label="Search results"><div class="mats" id="srchRes"></div><div id="srchMore"></div></div>
+<div class="fly" id="selFly" aria-label="About the selection"><div class="sel" id="selCard"></div></div>
+<div class="fly" id="travFly" aria-label="Travel"><div id="travList"></div></div>
+<div class="fly" id="setFly" aria-label="Settings">
+  <section>
+    <h3>Simulation</h3>
+    <div class="set"><span>Speed</span><div class="seg" id="speed"></div></div>
+    <div class="set"><span>One step at a time</span><button class="btn sm" id="stepb">Step</button></div>
+    <button class="set sw" id="tPhys" role="switch"><span>Real physics</span></button>
+    <button class="set sw" id="tOver" role="switch"><span>Paint over what is there</span></button>
+    <label class="set"><span>Rate of fire <b class="rofv">1×</b></span><input type="range" class="rof" min="1" max="16" step="1" value="4" aria-label="Rate of fire"></label>
+    <label class="set"><span>Car top speed <b id="csv">4</b></span><input type="range" id="carSpd" min="1" max="10" step="1" value="4" aria-label="Car top speed"></label>
+  </section>
+  <section>
+    <h3>View</h3>
+    <div class="set"><span>Graphics</span><div class="seg" id="qualSeg"></div></div>
+    <button class="set sw" id="tSafe" role="switch"><span>Seizure safe</span></button>
+    <button class="set sw on" id="tGlow" role="switch" aria-checked="true"><span>Glow</span></button>
+    <button class="set sw" id="tHeat" role="switch"><span>Heat view</span></button>
+    <button class="set sw" id="tPress" role="switch"><span>Pressure view</span></button>
+    <div class="set"><span>Full screen</span><button class="btn sm" id="tFull">Switch</button></div>
+  </section>
+  <section>
+    <h3>World</h3>
+    <div class="set"><span>Size</span><div class="seg" id="worldSeg"></div></div>
+    <div class="set"><label for="seedIn">Seed <b id="seedNow"></b></label><span class="two"><input class="txt" id="seedIn" type="text" inputmode="numeric" placeholder="Random" autocomplete="off" spellcheck="false" maxlength="24"><button class="btn sm" id="newWorld">New world</button></span></div>
+  </section>
+  <section>
+    <h3>Keys</h3>
+    <dl class="keys">
+      <dt>Left drag</dt><dd>Draw or dig</dd><dt>Right drag</dt><dd>Erase</dd>
+      <dt>W A S D, arrows</dt><dd>Move the view</dd><dt>Middle drag</dt><dd>Pan</dd>
+      <dt>Wheel, + and −</dt><dd>Zoom</dd><dt>0</dt><dd>Fit the world</dd>
+      <dt>Shift + drag</dt><dd>Straight line</dd><dt>Shift + wheel, [ ]</dt><dd>Brush size</dd>
+      <dt>G</dt><dd>Dig</dd><dt>R</dt><dd>Turn the arrow</dd>
+      <dt>Space</dt><dd>Pause</dd><dt>Ctrl + Z</dt><dd>Undo</dd>
+      <dt>H, B</dt><dd>Heat, pressure view</dd><dt>P</dt><dd>Real physics</dd>
+      <dt>/</dt><dd>Find anything</dd><dt>M</dt><dd>Hide the menu</dd>
+    </dl>
+    <p class="hint">Element numbers are real where known. Timescales are sped up so you can watch them.</p>
+  </section>
+</div>
+<div class="dock">
+  <canvas class="mini" id="mini" width="512" height="136" aria-label="Map of the whole world"></canvas>
+  <div class="dockrow"><div id="place"></div><div class="zoombox" id="zoombox"><button id="zOut" aria-label="Zoom out">−</button><span class="zl" id="zLvl">4.0×</span><button id="zIn" aria-label="Zoom in">+</button><button id="zFit">Fit</button></div></div>
+  <div class="readout" id="readout">Pick a material above and draw, or press Dig and go down</div>
+</div>
+<div class="paused-tag" id="pausedTag">Paused</div>
+<div class="gen" id="gen" role="status" hidden><div><h2>Building the world</h2><div class="track"><i id="genBar"></i></div><p id="genPct">0%</p></div></div>
+<div class="tip" id="tip" role="tooltip"></div>
+<div class="overlay" id="ptOverlay" role="dialog" aria-modal="true" aria-label="Periodic table">
+  <div class="ovbox"><div class="ovhead"><h2>Periodic table</h2><button class="btn" id="ptClose">Close</button></div><div id="ptBody"></div></div>
+</div>
