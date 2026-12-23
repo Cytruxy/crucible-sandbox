@@ -14,6 +14,9 @@ fill('Wall',X-100,Y,X+100,Y+3);fill('Wall',X-100,Y-60,X-97,Y);fill('Wall',X+97,Y
 fill('Sand',X-60,Y-50,X-40,Y-30);run(200);out['no sand lost']=count('Sand',...box())===400;
 fill('Water',X,Y-50,X+30,Y-20);run(900);out['no water lost']=count('Water',...box())===900;out['level water sleeps']=awake()<20;
 const before=C.type.slice();C.pushUndo();fill('Wall',X-20,Y-90,X+20,Y-80);C.explode(X,Y-20,6,false);run(60);C.undo();let d=0;for(let i=0;i<before.length;i++)if(before[i]!==C.type[i])d++;out['undo restores every cell']=d===0;
+const ux=C.BIOMES[Math.min(2,C.BIOMES.length-1)].home[0]+180;let bad=[];for(const k of Object.keys(C.UK)){if(k==='bpart')continue;const u=C.addUnit(k,ux,C.surfY[ux]-30);if(!u)continue;run(40);C.render();if(!isFinite(u.x+u.y+u.hp))bad.push(k);u.dead=true;run(2)}out['every unit runs and draws']=bad.length===0&&!Object.values(C.UK).some(K=>K.err);
+document.dispatchEvent(new KeyboardEvent('keydown',{key:'x',code:'KeyX',bubbles:true}));run(120);out['explore mode starts']=C.G.mode==='play'&&!!C.G.p1&&!C.G.p1.dead;
+C.invAdd('Iron',5);out['inventory counts']=C.invCount('Iron')===5&&C.invTake('Iron',5)!==false&&C.invCount('Iron')===0;
 return out}'''
 async def main():
     async with async_playwright() as p:

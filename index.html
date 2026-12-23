@@ -254,6 +254,7 @@ textarea:focus{outline:0;border-color:var(--accent)}
 #panelBody{padding:14px;overflow:auto;flex:1;scrollbar-width:thin}
 @media(prefers-reduced-motion:reduce){.toast{animation:none}}
 @media (max-width:1330px){body.play .zoombox{display:none}}
+body.play .readout{display:none}
 /* ---- wild life, kaijus and villages ---- */
 .bossbar{width:min(460px,72vw);background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:8px 12px 10px;display:grid;gap:7px;animation:bbin .2s cubic-bezier(.2,0,0,1)}
 .bossbar[hidden]{display:none}
@@ -1362,7 +1363,7 @@ const OBSID=earthDef('Obsidian','#231b33',9,2.4,'Volcanic glass, black with a vi
 const MOSSY=earthDef('Mossy stone','#61804a',5.5,2.5,'Stone grown over with moss.',Object.assign({vary:0.15},MELT));
 const PSNOW=earthDef('Packed snow','#e9f2fb',1.4,0.5,'Snow pressed hard enough to walk on and tunnel through. Melts above 0 °C.',{up:[1,'Water'],vary:0.03,cap:2,quench:1});
 const PERMA=earthDef('Permafrost','#7f8f99',4,1.9,'Soil frozen hard all year.',{vary:0.09});
-const COAL=earthDef('Coal','#1d1d22',3.5,1.4,'Burns long and hot, and leaves ash.',{vary:0.3,flam:0.0012,ign:420,burnT:1150,burnTo:'Ash'});
+const COAL=earthDef('Coal','#26262e',3.5,1.4,'Burns long and hot, and leaves ash.',{vary:0.3,flam:0.0012,ign:420,burnT:1150,burnTo:'Ash'});
 const BEDROCK=earthDef('Bedrock','#26262c',1e6,5,'The floor of the world. Nothing breaks it.',{vary:0.22,cond:0.05,cap:3});
 const PLANK=earthDef('Planks','#a8773f',3,0.7,'Sawn boards. Burn like wood.',{vary:0.08,flam:0.005,ign:290,burnT:700,burnTo:'Ash',cond:0.12,cap:1.7});
 const THATCH=earthDef('Thatch','#c7a552',1,0.4,'A dry straw roof. Keep fire away from it.',{vary:0.14,flam:0.03,ign:190,burnTo:'Ash',cond:0.08});
@@ -3200,22 +3201,23 @@ void main(){
     if(lW>.001){float a=smoothstep(.5-aa,.5+aa,lA)*step(.02,lW);cL/=lW;lE/=lW;
       if(a>0.){
         // how far below the surface
-        float ds=18.;for(int k=0;k<18;k++){int q=int(cell(b-ivec2(0,k)).a*255.+.5)>>5;if(q!=4){ds=isS(q)&&k>0?18.:max(0.,w.y-float(b.y-k+1));break;}}
+        float ds=18.;bool lid=false;for(int k=0;k<18;k++){int q=int(cell(b-ivec2(0,k)).a*255.+.5)>>5;if(q!=4){ds=max(0.,w.y-float(b.y-k+1));lid=isS(q);break;}}
         vec3 q;
         if(ls==2){// molten: dark plates drifting on bright melt
           vec2 lp=w*vec2(.085,.115)+vec2(uTime*.035,0.);lp+=.55*vec2(vn(w*.10+uTime*.05),vn(w*.11-uTime*.04));vec4 pl=blocks(lp);float m=fbm(w*.33+vec2(uTime*.10,-uTime*.05));
           float crust=smoothstep(.05,.30,pl.x+(m-.5)*.30)*(.35+.65*smoothstep(0.,5.,ds));vec3 ht=mix(cL*vec3(1.02,.72,.42),vec3(1.12,.82,.40),smoothstep(.42,.75,m));
           vec3 cr=cL*vec3(.30,.10,.06)*(.6+1.0*m);q=mix(ht,cr,crust*.82);q+=vec3(1.,.55,.18)*smoothstep(1.2,.0,ds)*.32;q=mix(cL*Lm,q,smoothstep(.05,.35,lE));}
         else{
-          float t1=vn(w*vec2(.30,.46)+vec2(uTime*.55,uTime*.21)),t2=vn(w*vec2(.36,.52)-vec2(uTime*.42,-uTime*.30)+5.);float ca=pow(1.-abs(t1-t2),14.)*exp(-ds*.13);
+          float t1=vn(w*vec2(.30,.46)+vec2(uTime*.55,uTime*.21)),t2=vn(w*vec2(.36,.52)-vec2(uTime*.42,-uTime*.30)+5.);float ca=pow(1.-abs(t1-t2),14.)*clamp(lum(L)*1.25-.25,0.,1.);
           vec2 rf=vec2(sin(w.y*.6+uTime*1.7),cos(w.x*.5+uTime*1.4))*.0028;vec3 back=texture(tBg,uv+rf).rgb*mix(vec3(1.),A*.75+L*.62,bg.a);
-          float clr=ls==0?1.:ls==3?.6:.12;float deep=smoothstep(0.,18.,ds);q=mix(cL*Lm*(1.08-.30*deep*clr+.05*t1),back*(cL*1.25+.18),(.40-.38*deep)*clr);float sf=vn(vec2((w.x-w.y*uSunD.x/min(uSunD.y,-.3)*.9)*.055+uTime*.03,uTime*.11));q+=(cL+.10)*uSunC*L*smoothstep(.45,.95,sf)*.42*clr*smoothstep(0.,6.,ds);
+          float clr=ls==0?1.:ls==3?.6:.12;float deep=smoothstep(1.02,.45,lum(L)); // by light and not by column, so floating things leave no stripes
+         q=mix(cL*Lm*(1.08-.30*deep*clr+.05*t1),back*(cL*1.25+.18),(.40-.38*deep)*clr);float sf=vn(vec2((w.x-w.y*uSunD.x/min(uSunD.y,-.3)*.9)*.055+uTime*.03,uTime*.11));q+=(cL+.10)*uSunC*L*smoothstep(.45,.95,sf)*.42*clr*smoothstep(1.,.86,lum(L));
           q+=(cL*.8+.12)*ca*(.34*S.r+.10*lum(L))*clr*lum(uSunC+.25);
           q+=cL*lE*(.75+.5*t1);
           // the sky, mirrored near the surface
           if(ds<17.){float rp=(vn(vec2(w.x*.35+uTime*.8,ds*1.6-uTime*1.2))-.5)*(.004+.0012*ds);vec3 m=texture(tBg,vec2(uv.x+rp,min(.998,uv.y+2.*ds*uPx/uRes.y))).rgb;m=mix(m,m*(A+L*.6),bg.a);
             float fr=(ls==1?.30:.72)*exp(-ds*.115)*smoothstep(17.,10.,ds);q=mix(q,m*mix(vec3(1.),cL*1.5+.15,.45),fr*(1.-.4*lE));
-            float ln=smoothstep(.85,.15,ds);q+=(vec3(.62,.74,.82)*Lm)*ln*(.40+.45*t2);}
+            float ln=lid?0.:smoothstep(.85,.15,ds);q+=(vec3(.62,.74,.82)*Lm)*ln*(.40+.45*t2);}
           wet=a*clr;wetC=cL*Lm;}
         col=mix(col,q,a);}}
     // blades of grass over turf
@@ -3335,7 +3337,7 @@ const RECOL={'Sand':'#e3c07a','Dirt':'#5f3c20','Stone':'#7c7872','Water':'#1f6cb
  'Glass':'#bfe3ea','Ash':'#8f8a86','Smoke':'#4a4644','Steam':'#e4ebf3','Gunpowder':'#2d2b2a','Acid':'#7dff3a','Plant':'#3aa63c','Seed':'#b58a4a','Rust':'#9c4320','Salt':'#f7f5ef'};
 const vivDone=new Uint8Array(MAXM),isMet=new Uint8Array(MAXM),isOpaq=new Uint8Array(MAXM),KIND=new Uint8Array(MAXM);const gCol=new Uint32Array(MAXM),SUB=new Uint8Array(MAXM);
 /* surface type of a material, see 15c-shaders.js */
-const SUBRX=[[/snow/i,1,2],[/^(dirt|soil|clay|peat|jungle mud|permafrost|compost|mud)/i,1,1],[/^sand$/i,1,0],[/turf|dry grass|mycelium/i,7,1],[/planks|board|platform|scaffold|crate|ladder|door/i,3,2],[/brick/i,3,1],[/^wood$|bark|log|trunk/i,2,1],[/(^|\s)(ice|glass|quartz|diamond|ruby|sapphire|emerald|amethyst|topaz|opal)|crystal|gem|obsidian/i,2,2],[/mushroom cap|glowcap|blossom|coral/i,7,2],[/mushroom stem|cactus|bamboo|vine|weed|kelp|reed/i,7,3],[/leaves|needles/i,7,0]];
+const SUBRX=[[/^coal$/i,2,2],[/snow/i,1,2],[/^(dirt|soil|clay|peat|jungle mud|permafrost|compost|mud)/i,1,1],[/^sand$/i,1,0],[/turf|dry grass|mycelium/i,7,1],[/planks|board|platform|scaffold|crate|ladder|door/i,3,2],[/brick/i,3,1],[/^wood$|bark|log|trunk/i,2,1],[/(^|\s)(ice|glass|quartz|diamond|ruby|sapphire|emerald|amethyst|topaz|opal)|crystal|gem|obsidian/i,2,2],[/mushroom cap|glowcap|blossom|coral/i,7,2],[/mushroom stem|cactus|bamboo|vine|weed|kelp|reed/i,7,3],[/leaves|needles/i,7,0]];
 function surfOf(t,k){const o=M[t],n=o.name,ms=mState[t],pl=mPlant[t];
   if(k===4){if(o.glow>0.2||mGlowCol[t])return 3;return /lava|molten|magma/i.test(n)?2:/water|alcohol|ethanol|vinegar|coolant/i.test(n)?0:/oil|mud|tar|blood|honey|mercury|slime|nitro/i.test(n)?1:0}
   if(pl===PL_TRUNK||pl===PL_ROOT)return 3;if(pl===PL_STEM)return 3;if(pl===PL_FLOWER)return 2;if(pl===PL_GRASS)return 1;

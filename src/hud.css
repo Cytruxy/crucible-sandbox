@@ -17,3 +17,4 @@
 #panelBody{padding:14px;overflow:auto;flex:1;scrollbar-width:thin}
 @media(prefers-reduced-motion:reduce){.toast{animation:none}}
 @media (max-width:1330px){body.play .zoombox{display:none}}
+body.play .readout{display:none}

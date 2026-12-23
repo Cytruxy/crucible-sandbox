@@ -206,22 +206,23 @@ void main(){
     if(lW>.001){float a=smoothstep(.5-aa,.5+aa,lA)*step(.02,lW);cL/=lW;lE/=lW;
       if(a>0.){
         // how far below the surface
-        float ds=18.;for(int k=0;k<18;k++){int q=int(cell(b-ivec2(0,k)).a*255.+.5)>>5;if(q!=4){ds=isS(q)&&k>0?18.:max(0.,w.y-float(b.y-k+1));break;}}
+        float ds=18.;bool lid=false;for(int k=0;k<18;k++){int q=int(cell(b-ivec2(0,k)).a*255.+.5)>>5;if(q!=4){ds=max(0.,w.y-float(b.y-k+1));lid=isS(q);break;}}
         vec3 q;
         if(ls==2){// molten: dark plates drifting on bright melt
           vec2 lp=w*vec2(.085,.115)+vec2(uTime*.035,0.);lp+=.55*vec2(vn(w*.10+uTime*.05),vn(w*.11-uTime*.04));vec4 pl=blocks(lp);float m=fbm(w*.33+vec2(uTime*.10,-uTime*.05));
           float crust=smoothstep(.05,.30,pl.x+(m-.5)*.30)*(.35+.65*smoothstep(0.,5.,ds));vec3 ht=mix(cL*vec3(1.02,.72,.42),vec3(1.12,.82,.40),smoothstep(.42,.75,m));
           vec3 cr=cL*vec3(.30,.10,.06)*(.6+1.0*m);q=mix(ht,cr,crust*.82);q+=vec3(1.,.55,.18)*smoothstep(1.2,.0,ds)*.32;q=mix(cL*Lm,q,smoothstep(.05,.35,lE));}
         else{
-          float t1=vn(w*vec2(.30,.46)+vec2(uTime*.55,uTime*.21)),t2=vn(w*vec2(.36,.52)-vec2(uTime*.42,-uTime*.30)+5.);float ca=pow(1.-abs(t1-t2),14.)*exp(-ds*.13);
+          float t1=vn(w*vec2(.30,.46)+vec2(uTime*.55,uTime*.21)),t2=vn(w*vec2(.36,.52)-vec2(uTime*.42,-uTime*.30)+5.);float ca=pow(1.-abs(t1-t2),14.)*clamp(lum(L)*1.25-.25,0.,1.);
           vec2 rf=vec2(sin(w.y*.6+uTime*1.7),cos(w.x*.5+uTime*1.4))*.0028;vec3 back=texture(tBg,uv+rf).rgb*mix(vec3(1.),A*.75+L*.62,bg.a);
-          float clr=ls==0?1.:ls==3?.6:.12;float deep=smoothstep(0.,18.,ds);q=mix(cL*Lm*(1.08-.30*deep*clr+.05*t1),back*(cL*1.25+.18),(.40-.38*deep)*clr);float sf=vn(vec2((w.x-w.y*uSunD.x/min(uSunD.y,-.3)*.9)*.055+uTime*.03,uTime*.11));q+=(cL+.10)*uSunC*L*smoothstep(.45,.95,sf)*.42*clr*smoothstep(0.,6.,ds);
+          float clr=ls==0?1.:ls==3?.6:.12;float deep=smoothstep(1.02,.45,lum(L)); // by light and not by column, so floating things leave no stripes
+         q=mix(cL*Lm*(1.08-.30*deep*clr+.05*t1),back*(cL*1.25+.18),(.40-.38*deep)*clr);float sf=vn(vec2((w.x-w.y*uSunD.x/min(uSunD.y,-.3)*.9)*.055+uTime*.03,uTime*.11));q+=(cL+.10)*uSunC*L*smoothstep(.45,.95,sf)*.42*clr*smoothstep(1.,.86,lum(L));
           q+=(cL*.8+.12)*ca*(.34*S.r+.10*lum(L))*clr*lum(uSunC+.25);
           q+=cL*lE*(.75+.5*t1);
           // the sky, mirrored near the surface
           if(ds<17.){float rp=(vn(vec2(w.x*.35+uTime*.8,ds*1.6-uTime*1.2))-.5)*(.004+.0012*ds);vec3 m=texture(tBg,vec2(uv.x+rp,min(.998,uv.y+2.*ds*uPx/uRes.y))).rgb;m=mix(m,m*(A+L*.6),bg.a);
             float fr=(ls==1?.30:.72)*exp(-ds*.115)*smoothstep(17.,10.,ds);q=mix(q,m*mix(vec3(1.),cL*1.5+.15,.45),fr*(1.-.4*lE));
-            float ln=smoothstep(.85,.15,ds);q+=(vec3(.62,.74,.82)*Lm)*ln*(.40+.45*t2);}
+            float ln=lid?0.:smoothstep(.85,.15,ds);q+=(vec3(.62,.74,.82)*Lm)*ln*(.40+.45*t2);}
           wet=a*clr;wetC=cL*Lm;}
         col=mix(col,q,a);}}
     // blades of grass over turf
