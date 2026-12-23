@@ -1,24 +1,37 @@
 /* ================= Sentries, mechs and the kaiju ================= */
-const units=[];let ctrlU=null,uidN=1,uOwner=0;const uKeys={l:false,r:false,u:false,f:false};
+const units=[];let RA=1,ctrlU=null,uidN=1,uOwner=0;
 const pown=new Int32Array(PMAX),phit=new Int32Array(PMAX),uTeamOf=new Map();
-const uTeam=u=>u.kind==='kaiju'?1:0;
-const UNAME={sentry:'sentry',mech:'mech',kaiju:'kaiju'};
+/* UK[kind] describes a kind of unit:
+     name, team (0 yours, 1 monsters, 2 wildlife that nobody hunts), h height in cells, box(u) -> [x0,x1,y0,y1]
+     hp, make(u,opts) sets it up, step(u) runs 120 times a second, draw(g,u) smooth drawing in cells (or cells(u): old cell drawing)
+     seat:true a miner can get in, tool:true gets a menu tool of the same name, die(u) own way to go, boom blast size, debris material
+   While a player holds it, u.ctl is true and u.in has the keys: l r u d f e fire alt and the aim point ax ay. */
+const UK={},UNAME={};
+const makeIn=()=>({l:false,r:false,u:false,d:false,f:false,e:false,fire:false,alt:false,ax:0,ay:0});
+function defUnit(kind,o){UK[kind]=o;o.kind=kind;UNAME[kind]=o.name.toLowerCase();return o}
+const uTeam=u=>u.team!==undefined?u.team:UK[u.kind].team||0;
+const uFoe=(a,b)=>{const p=uTeam(a),q=uTeam(b);return p!==q&&p!==2&&q!==2};
+/* far from every camera and player: such units rest */
+function uFar(u){const m=160;return(u.x<VX-m||u.x>VX+viewW()+m||u.y<VY-m||u.y>VY+viewH()+m)&&!u.ctl}
 const URATE=[6,10,20,60,50,6,80,2,100];
 function uSpd(k){const md=PROJ[k][3];return md==='rail'?14:md==='mortar'?9:md==='rocket'?2.6:md==='auto'?13:12}
-function uBox(u){if(u.kind==='kaiju'){const s=u.s;return u.dir>0?[u.x-20*s,u.x+24*s,u.y-56*s,u.y+1]:[u.x-24*s,u.x+20*s,u.y-56*s,u.y+1]}
+function uBox(u){const K=UK[u.kind];if(K.box)return K.box(u);if(u.kind==='kaiju'){const s=u.s;return u.dir>0?[u.x-20*s,u.x+24*s,u.y-56*s,u.y+1]:[u.x-24*s,u.x+20*s,u.y-56*s,u.y+1]}
   if(u.kind==='mech')return[u.x-7,u.x+7,u.y-29,u.y+1];return[u.x-4.5,u.x+4.5,u.y-11,u.y+1]}
 function uAt(x,y,skip,last){const tm=skip?uTeamOf.get(skip):undefined;for(const u of units){if(u.dead||u.uid===skip||u.uid===last||(tm!==undefined&&uTeam(u)===tm))continue;const b=uBox(u);if(x>=b[0]&&x<=b[1]&&y>=b[2]&&y<=b[3])return u}return null}
 function uNear(x,y){let best=null,bd=1e9;for(const u of units){if(u.dead)continue;const b=uBox(u);const dx=Math.max(b[0]-x,0,x-b[1]),dy=Math.max(b[2]-y,0,y-b[3]),d=dx+dy;if(d<=3&&d<bd){bd=d;best=u}}return best}
-function uHurt(u,d){if(u.dead||d<=0)return;u.hp-=d;u.hit=5;if(u.hp<=0)uDie(u)}
+function uHurt(u,d,by){if(u.dead||d<=0||u.riding)return;const K=UK[u.kind];if(K.armor)d*=K.armor;u.hp-=d;u.hit=5;u.hitF=frame;hook('hurt',u,d,by);if(u.hp<=0)uDie(u,by)}
 let uStamp=0;
-function uDie(u){u.dead=true;const k=units.indexOf(u);if(k>=0)units.splice(k,1);if(ctrlU===u)uRelease();
-  const cy=Math.round(u.y-(u.kind==='kaiju'?24*u.s:u.kind==='mech'?14:5)),cx=Math.round(u.x);
-  uStamp=u.kind==='kaiju'?ASH:WRECK;try{uDraw(u)}finally{uStamp=0}
-  explode(cx,cy,u.kind==='kaiju'?8:u.kind==='mech'?5:3,false);
-  const ro=document.getElementById('readout');if(ro)ro.textContent=`The ${UNAME[u.kind]} was destroyed`}
+function uDie(u,by){const K=UK[u.kind];u.dead=true;const k=units.indexOf(u);if(k>=0)units.splice(k,1);if(u.ctl)uRelease(u);uTeamOf.delete(u.uid);
+  hook('death',u,by);if(K.die){K.die(u,by);return}
+  const b=uBox(u),cx=Math.round((b[0]+b[1])/2),cy=Math.round((b[2]+b[3])/2);uDebris(u,K.debris===undefined?WRECK:K.debris);
+  if(K.boom!==0)explode(cx,cy,K.boom||(u.kind==='kaiju'?8:3),false);
+  if(uTeam(u)!==2)say(`The ${UNAME[u.kind]} was destroyed`)}
+/* loose bits of material thrown out of a unit's box */
+function uDebris(u,mat,n){if(!mat)return;const b=uBox(u),A=(b[1]-b[0])*(b[3]-b[2]);n=n||Math.min(260,A*0.3);
+  for(let k=0;k<n;k++){const x=Math.round(b[0]+rnd()*(b[1]-b[0])),y=Math.round(b[2]+rnd()*(b[3]-b[2]));if(x<1||y<1||x>=W-1||y>=H-1)continue;const i=y*W+x,t=type[i];if(t!==0&&mState[t]!==GAS&&mState[t]!==FIRE)continue;setCell(i,mat);flags[i]|=LOOSE;temp[i]=mat===ASH?160:Math.min(300,temp[i]+200);vx[i]=(rnd()-0.5)*2.4;vy[i]=-rnd()*1.8;stamp[i]=fs}}
 function uBlast(cx,cy,power,r){const R=r*1.3;
   for(const u of units.slice()){if(u.dead)continue;const b=uBox(u);const dx=Math.max(b[0]-cx,0,cx-b[1]),dy=Math.max(b[2]-cy,0,cy-b[3]),d=Math.hypot(dx,dy);if(d>=R)continue;
-    const f=1-d/R;if(u.kind==='mech'){u.vx+=Math.sign(u.x-cx||1)*power*0.12*f;u.vy-=power*0.12*f}
+    const f=1-d/R;const kb=UK[u.kind].knock||0;if(kb){u.vx+=Math.sign(u.x-cx||1)*power*0.12*f*kb;u.vy-=power*0.12*f*kb}
     uHurt(u,power*(u.kind==='kaiju'?22:26)*f)}}
 /* ---- aiming ---- */
 function uMiss(ox,oy,ang,k,tx,ty){const q=PROJ[k],rl=q[3]==='rail',m=q[0],v=uSpd(k);let x=ox,y=oy,vx0=Math.cos(ang)*v,vy0=Math.sin(ang)*v;const sg=Math.sign(tx-ox)||1;
@@ -39,14 +52,14 @@ function uShoot(u,ox,oy,ang,k){uOwner=u.uid;const md=PROJ[k][3],sp=uSpd(k);
   else{const spr=md==='mini'?0.06:md==='auto'?0.025:0.008,a=ang+(rnd()-0.5)*spr;fireShot(Math.round(ox),Math.round(oy),Math.cos(a)*sp,Math.sin(a)*sp,k)}
   uOwner=0;u.flash=3;
   if(md!=='mini'&&md!=='auto'){for(let q=0;q<2;q++){const x=Math.round(ox),y=Math.round(oy);if(x>0&&y>0&&x<W&&y<H&&!type[y*W+x]){setCell(y*W+x,SMOKE);life[y*W+x]=50}}}}
-function uTarget(u){const R=u.kind==='kaiju'?340*u.s:u.kind==='mech'?280:240;let best=null,bd=1e9;const ux=u.x,uy=u.y-uH(u)*0.5;
-  for(const o of units){if(o===u||o.dead)continue;if((u.kind==='kaiju')===(o.kind==='kaiju'))continue;const d=Math.hypot(o.x-ux,o.y-uH(o)*0.5-uy);if(d<R&&d<bd){bd=d;best=o}}
+function uTarget(u){const R=UK[u.kind].range||(u.kind==='kaiju'?340*u.s:u.kind==='mech'?280:240);let best=null,bd=1e9;const ux=u.x,uy=u.y-uH(u)*0.5;
+  for(const o of units){if(o===u||o.dead)continue;if(!uFoe(u,o)||o.riding)continue;const d=Math.hypot(o.x-ux,o.y-uH(o)*0.5-uy);if(d<R&&d<bd){bd=d;best=o}}
   if(best)return{x:best.x,y:best.y-uH(best)*(best.kind==='kaiju'?0.55:0.5),vx:best.vx||0,vy:best.vy||0};
-  if(u.kind==='mech')return null;
+  if(uTeam(u)!==1&&u.kind!=='sentry')return null;
   for(const n of npcs){if(n.state==='dead'||n.war)continue;const d=Math.hypot(n.x-ux,n.y-n.h*0.5-uy);if(d<R&&d<bd){bd=d;best=n}}
   return best?{x:best.x,y:best.y-best.h*0.5,vx:best.vx,vy:best.vy}:null}
 function uClampA(a,dir,lo,hi){let la=Math.atan2(Math.sin(a),Math.cos(a)*dir);la=Math.max(lo,Math.min(hi,la));return Math.atan2(Math.sin(la),Math.cos(la)*dir)}
-function uH(u){return u.kind==='kaiju'?56*u.s:u.kind==='mech'?28:10}
+function uH(u){const K=UK[u.kind];if(K.h)return typeof K.h==='function'?K.h(u):K.h;return u.kind==='kaiju'?56*u.s:u.kind==='mech'?28:10}
 /* ---- ground ---- */
 function uGround(u,hw){const fy=Math.round(u.y);
   const sup=()=>{const y=Math.round(u.y);for(let x=Math.round(u.x-hw);x<=Math.round(u.x+hw);x++)if(blocks(x,y+1))return true;return false};
@@ -64,22 +77,22 @@ function smashCell(j,dir,str){const t=type[j];if(!t||t===WALL||mState[t]===SPECI
   wake(j);flags[j]|=LOOSE;vx[j]=Math.max(-6,Math.min(6,dir*(0.8+rnd()*1.6)*Math.min(2,str)));vy[j]=-0.4-rnd()*1.4;return true}
 /* ---- sentry ---- */
 function sentryStep(u){uGround(u,3);
-  const ox=u.x,oy=u.y-7,ctl=u===ctrlU;
-  if(ctl){const tx=mouse.x+0.5,ty=mouse.y+0.5;u.want=uAim(ox,oy,tx,ty,u.k,PROJ[u.k][3]==='mortar')}
+  const ox=u.x,oy=u.y-7,ctl=!!u.ctl;
+  if(ctl){const tx=u.in.ax,ty=u.in.ay;u.want=uAim(ox,oy,tx,ty,u.k,PROJ[u.k][3]==='mortar')}
   else if((frame+u.uid)%8===0){const t=uTarget(u);u.tgt=t;
     if(t){const md=PROJ[u.k][3],hi=md==='mortar',d=Math.hypot(t.x-ox,t.y-oy),tt=d/uSpd(u.k);const tx=t.x+t.vx*tt,ty=t.y+(md==='rocket'?0:t.vy*tt*0.5);
       u.los=hi||uLOS(ox,oy,t.x,t.y);u.want=uAim(ox,oy,tx,ty,u.k,hi)}}
   let d=((u.want-u.ang+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;u.ang+=Math.max(-0.14,Math.min(0.14,d));
   if(u.cool>0)u.cool-=fireRate;
-  const go=ctl?mouse.fire:(u.tgt&&u.los&&Math.abs(d)<0.08);
+  const go=ctl?u.in.fire:(u.tgt&&u.los&&Math.abs(d)<0.08);
   if(go&&u.cool<=0){u.cool+=URATE[u.k];if(u.cool<0)u.cool=0;uShoot(u,ox+Math.cos(u.ang)*9,oy+Math.sin(u.ang)*9,u.ang,u.k)}
   uHeat(u)}
 /* ---- mech ---- */
-function mechStep(u){const ctl=u===ctrlU;const sup=uGround(u,4);
+function mechStep(u){const ctl=!!u.ctl;const sup=uGround(u,4);
   let want=0,fire=false,tx=0,ty=0;const sx=u.x+u.dir*3,sy=u.y-20;
-  if(ctl){want=(uKeys.r?1:0)-(uKeys.l?1:0);tx=mouse.x+0.5;ty=mouse.y+0.5;if(Math.abs(tx-u.x)>2)u.dir=tx>u.x?1:-1;fire=mouse.fire;
-    if(uKeys.u&&u.fuel>0){u.jet=2}
-    if(uKeys.f&&u.rcool<=0){u.rcool=110;uKeys.f=false;const a=Math.atan2(ty-(u.y-28),tx-(u.x-u.dir*3));uShoot(u,u.x-u.dir*3+Math.cos(a)*4,u.y-28+Math.sin(a)*4,a,4)}}
+  if(ctl){want=(u.in.r?1:0)-(u.in.l?1:0);tx=u.in.ax;ty=u.in.ay;if(Math.abs(tx-u.x)>2)u.dir=tx>u.x?1:-1;fire=u.in.fire;
+    if(u.in.u&&u.fuel>0){u.jet=2}
+    if(u.in.f&&u.rcool<=0){u.rcool=110;u.in.f=false;const a=Math.atan2(ty-(u.y-28),tx-(u.x-u.dir*3));uShoot(u,u.x-u.dir*3+Math.cos(a)*4,u.y-28+Math.sin(a)*4,a,4)}}
   else{if((frame+u.uid)%10===0)u.tgt=uTarget(u);const t=u.tgt;
     if(t){u.dir=t.x>u.x?1:-1;const dx=Math.abs(t.x-u.x);want=dx>110?u.dir:dx<45?-u.dir:0;tx=t.x+t.vx*dx/12;ty=t.y;
       const ok=uLOS(sx,sy,tx,ty);if(ok){u.burst=(u.burst+1)%110;fire=u.burst<70}
@@ -110,16 +123,16 @@ function mechStep(u){const ctl=u===ctrlU;const sup=uGround(u,4);
   u.anim+=Math.abs(u.vx)*0.32;
   uHeat(u)}
 /* ---- kaiju ---- */
-function kaijuStep(u){const s=u.s,ctl=u===ctrlU,h=56*s;const sup=uGround(u,9*s);
+function kaijuStep(u){const s=u.s,ctl=!!u.ctl,h=56*s;const sup=uGround(u,9*s);
   let want=0,bt=null;
-  if(ctl){want=(uKeys.r?1:0)-(uKeys.l?1:0);if(want)u.dir=want;else if(mouse.fire&&Math.abs(mouse.x-u.x)>4)u.dir=mouse.x>u.x?1:-1;if(mouse.fire)bt={x:mouse.x,y:mouse.y}}
+  if(ctl){want=(u.in.r?1:0)-(u.in.l?1:0);if(want)u.dir=want;else if(u.in.fire&&Math.abs(u.in.ax-u.x)>4)u.dir=u.in.ax>u.x?1:-1;if(u.in.fire)bt={x:u.in.ax,y:u.in.ay}}
   else{if((frame+u.uid)%20===0)u.tgt=uTarget(u);const t=u.tgt;
     if(t){const dx=t.x-u.x;if(Math.abs(dx)>6*s)u.dir=dx>0?1:-1;want=Math.abs(dx)>34*s?u.dir:0;
       if(Math.abs(dx)<90*s&&u.bcool<=0){u.breath=80;u.bcool=300}if(u.breath>0)bt=t}
     else{want=u.dir;if(rnd()<0.0015)u.dir=-u.dir}
     if(u.x<26*s)u.dir=1;if(u.x>W-26*s)u.dir=-1}
   if(u.bcool>0)u.bcool--;
-  if(ctl&&mouse.fire)u.breath=2;
+  if(ctl&&u.in.fire)u.breath=2;
   // breath
   if(u.breath>0){u.breath--;const mx=u.x+u.dir*25*s,my=u.y-42*s;let a=bt?Math.atan2(bt.y-my,bt.x-mx):(u.dir>0?0.25:Math.PI-0.25);
     a=uClampA(a,u.dir,-0.9,1.1);
@@ -142,36 +155,24 @@ function kaijuStep(u){const s=u.s,ctl=u===ctrlU,h=56*s;const sup=uGround(u,9*s);
     const near=Math.sin(u.anim+0.01)<0,fxs=Math.round(u.x+u.dir*(near?6:-5)*s),fy=Math.round(u.y),r=Math.round(4*s);
     for(let dy=0;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>r*r)continue;const x=fxs+dx,y=fy+1+dy;if(x<1||y<1||x>=W-1||y>=H-1)continue;const j=y*W+x,t=type[j];if(t&&t!==WALL&&rnd()<0.5&&mState[t]===SOLID&&mHard[t]<30){wake(j);flags[j]|=LOOSE}}
     for(const n of npcs){const d=Math.abs(n.x-fxs);if(d<40*s&&Math.abs(n.y-u.y)<10){n.vy-=0.9*(1-d/(40*s));n.vx+=(rnd()-0.5)*0.4;if(d<5*s){n.hp-=60}}}
-    for(const o of units){if(o!==u&&o.kind!=='kaiju'&&Math.abs(o.x-fxs)<30*s&&Math.abs(o.y-u.y)<10)o.vy-=0.6}}
+    for(const o of units){if(o!==u&&uTeam(o)!==1&&Math.abs(o.x-fxs)<30*s&&Math.abs(o.y-u.y)<10)o.vy-=0.6}}
   // walkers run away; anything under its body gets trampled
   const b=uBox(u);
   if((frame&7)===0)for(const n of npcs){if(n.war||n.state==='dead')continue;const d=Math.abs(n.x-u.x);if(d<110*s&&(n.state==='walk'||n.state==='idle'||n.state==='flee')){n.state='flee';n.dir=n.x>u.x?1:-1;n.fleeT=80}}
   for(const n of npcs){if(n.x>b[0]&&n.x<b[1]&&n.y>u.y-14*s&&n.y<=u.y+1&&n.state!=='dead'){n.hp-=2;n.vx+=u.dir*0.4;n.vy-=0.3}}
-  for(const o of units){if(o===u||o.dead||o.kind==='kaiju')continue;const ob=uBox(o);if(ob[1]>b[0]&&ob[0]<b[1]&&ob[3]>b[2]&&ob[2]<b[3]){uHurt(o,1.6);if(o.kind==='mech'){o.vx+=u.dir*0.3;o.vy-=0.15}}}
+  for(const o of units){if(o===u||o.dead||uTeam(o)===1)continue;const ob=uBox(o);if(ob[1]>b[0]&&ob[0]<b[1]&&ob[3]>b[2]&&ob[2]<b[3]){uHurt(o,1.6);if(o.kind==='mech'){o.vx+=u.dir*0.3;o.vy-=0.15}}}
   uHeat(u)}
-function updUnits(){if(!units.length)return;for(const u of units.slice()){if(u.dead)continue;if(u.hit>0)u.hit--;if(u.flash>0)u.flash--;
-  if(u.kind==='sentry')sentryStep(u);else if(u.kind==='mech')mechStep(u);else kaijuStep(u);
+function updUnits(){if(!units.length)return;for(const u of units.slice()){if(u.dead)continue;u.ox=u.x;u.oy=u.y;if(u.hit>0)u.hit--;if(u.flash>0)u.flash--;
+  if(u.riding)continue;UK[u.kind].step(u);
   if(!u.dead&&u.y>=H-2&&u.x<2)uDie(u)}}
 /* ---- placing and control ---- */
-function addUnit(kind,cx,cy){if(units.length>=60)return null;
+function addUnit(kind,cx,cy,opts){const K=UK[kind];if(!K||units.length>=(K.team===2?170:200))return null;
   const u={kind,uid:uidN++,x:cx+0.5,y:cy,vx:0,vy:0,dir:repDir===2||repDir===3?-1:1,hit:0,flash:0,anim:0,cool:0,tgt:null};
-  if(kind==='sentry'){u.k=projKind;u.ang=u.dir>0?0:Math.PI;u.want=u.ang;u.hp=u.max=260}
+  u.in=makeIn();u.ctl=false;u.ox=u.x;u.oy=u.y;if(K.make){u.hp=u.max=K.hp||100;K.make(u,opts||{})}
+  else if(kind==='sentry'){u.k=projKind;u.ang=u.dir>0?0:Math.PI;u.want=u.ang;u.hp=u.max=260}
   else if(kind==='mech'){u.hp=u.max=700;u.ang=u.dir>0?0:Math.PI;u.jet=0;u.fuel=100;u.rcool=60;u.burst=0}
   else{u.s=Math.max(1.2,Math.min(3,1.6+(brush-4)/10));u.hp=u.max=5000*u.s*u.s;u.breath=0;u.bcool=120;u.ba=0}
   units.push(u);uTeamOf.set(u.uid,uTeam(u));return u}
-const UHELP={sentry:'You are aiming the sentry: point and hold the mouse button to fire. Pick its projectile in the top bar. Esc or right-click lets go.',
-  mech:'You are piloting the mech: A and D walk, W fires the jump jets, aim with the mouse and hold the button for the minigun, F fires rockets. Esc lets go.',
-  kaiju:'You are the kaiju: A and D stomp along, hold the mouse button to breathe fire at the pointer. Esc lets go.'};
-function uClaim(u){if(ctrlU===u){uRelease();return}ctrlU=u;if(typeof pilotRelease==='function')pilotRelease();mouse.down=false;
-  if(u.kind==='sentry'&&sel.kind==='tool'&&sel.tool==='sentry')u.k=projKind;
-  const ro=document.getElementById('readout');if(ro)ro.textContent=UHELP[u.kind]}
-function uRelease(){ctrlU=null;uKeys.l=uKeys.r=uKeys.u=uKeys.f=false;mouse.fire=false}
-function uFollow(){if(ctrlU)follow(ctrlU.x,ctrlU.y-uH(ctrlU)*0.5)}
-document.addEventListener('keydown',e=>{if(!ctrlU||(e.target.matches&&e.target.matches('input,textarea,select'))||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;let used=true;
-  if(k==='a'||k==='A'||k==='ArrowLeft')uKeys.l=true;else if(k==='d'||k==='D'||k==='ArrowRight')uKeys.r=true;else if(k==='w'||k==='W'||k==='ArrowUp')uKeys.u=true;
-  else if(k==='f'||k==='F')uKeys.f=true;else if(k==='Escape')uRelease();else used=false;
-  if(used){e.preventDefault();e.stopImmediatePropagation()}},true);
-document.addEventListener('keyup',e=>{const k=e.key;if(k==='a'||k==='A'||k==='ArrowLeft')uKeys.l=false;if(k==='d'||k==='D'||k==='ArrowRight')uKeys.r=false;if(k==='w'||k==='W'||k==='ArrowUp')uKeys.u=false;if(k==='f'||k==='F')uKeys.f=false},true);
 /* ---- drawing (pixel art in cells, through put) ---- */
 function uPx(u,dx,dy,c,g){const x=Math.round(u.x+dx*u.dir),y=Math.round(u.y-dy);uPxW(u,x,y,c,g)}
 function uPxW(u,x,y,c,g){
@@ -223,12 +224,14 @@ function drawSentry(u){const c=SC1,d=SC2;
   const ox=u.x,oy=u.y-7,ca=Math.cos(u.ang),sa=Math.sin(u.ang),th=PROJ[u.k][0]>=8?1:0,L=PROJ[u.k][3]==='rail'?10:PROJ[u.k][3]==='mortar'?6:8;
   for(let k=2;k<=L;k++){uPxW(u,Math.round(ox+ca*k),Math.round(oy+sa*k),MC.gun);if(th)uPxW(u,Math.round(ox+ca*k-sa),Math.round(oy+sa*k+ca),MC.gun)}
   if(u.flash>0)uPxW(u,Math.round(ox+ca*(L+1)),Math.round(oy+sa*(L+1)),WHITE,true)}
-function uDraw(u){u.kind==='kaiju'?drawKaiju(u):u.kind==='mech'?drawMech(u):drawSentry(u)}
-function drawUnits(){for(const u of units)uDraw(u)}
+function drawUnits(){for(const u of units){const K=UK[u.kind];if(!K.draw&&!u.riding){if(u.kind==='kaiju')drawKaiju(u);else if(u.kind==='mech')drawMech(u);else if(u.kind==='sentry')drawSentry(u)}}}
+defUnit('sentry',{name:'Sentry',team:0,seat:false,boom:3,step:sentryStep});
+defUnit('mech',{name:'Mech',team:0,seat:true,boom:5,knock:1,step:mechStep});
+defUnit('kaiju',{name:'Kaiju',team:1,boom:8,debris:ASH,step:kaijuStep});
 function drawUnitsHud(ctx){if(!units.length)return;ctx.save();
-  for(const u of units){const b=uBox(u),show=u===ctrlU||u.hp<u.max;if(!show)continue;const w=(b[1]-b[0])*SCX,x=b[0]*SCX,y=(b[2]-3)*SCY;
-    ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(x,y,w,Math.max(2,SCY*0.9));ctx.fillStyle=u.kind==='kaiju'?'#ff5a3a':'#7be38a';ctx.fillRect(x,y,w*Math.max(0,u.hp/u.max),Math.max(2,SCY*0.9))}
-  const u=ctrlU;if(u){const b=uBox(u);ctx.font=`600 ${Math.max(10,SCX*3.4)}px -apple-system,system-ui,sans-serif`;ctx.textAlign='center';const lx=u.x*SCX,ly=(b[2]-5)*SCY;
+  for(const u of units){const b=uBox(u),show=(u.ctl&&!UK[u.kind].noBar)||(u.hp<u.max&&frame-(u.hitF||-999)<360);if(!show||u.riding||UK[u.kind].noBar)continue;const w=(b[1]-b[0])*SCX,x=b[0]*SCX,y=(b[2]-3)*SCY;
+    ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(x,y,w,Math.max(2,SCY*0.9));ctx.fillStyle=uTeam(u)===1?'#ff5a3a':'#ededed';ctx.fillRect(x,y,w*Math.max(0,u.hp/u.max),Math.max(2,SCY*0.9))}
+  for(const u of units){if(!u.ctl)continue;const b=uBox(u);ctx.font=`600 ${Math.max(10,SCX*3.4)}px -apple-system,system-ui,sans-serif`;ctx.textAlign='center';const lx=u.x*SCX,ly=(b[2]-5)*SCY;
     ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillText('YOU',lx+1,ly+1);ctx.fillStyle='#fff';ctx.fillText('YOU',lx,ly);
     if(u.kind==='sentry'){const k=u.k,rl=PROJ[k][3]==='rail',m=PROJ[k][0],sp=uSpd(k);let x=u.x+Math.cos(u.ang)*9,y=u.y-7+Math.sin(u.ang)*9,vx0=Math.cos(u.ang)*sp,vy0=Math.sin(u.ang)*sp;
       ctx.strokeStyle='rgba(255,226,160,.75)';ctx.lineWidth=Math.max(1,SCX*0.5);ctx.setLineDash([SCX*2,SCX*2]);ctx.beginPath();ctx.moveTo(x*SCX,y*SCY);

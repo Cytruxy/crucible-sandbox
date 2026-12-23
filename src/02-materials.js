@@ -26,7 +26,7 @@ function def(o){
   mBeh[id]=o.beh||0; mSpawnT[id]=o.spawnT??AMB; mLife[id]=o.life||0; mTint[id]=o.tint||0; mGlow[id]=o.glow||0;
   mToxic[id]=o.toxic||0; mQuench[id]=o.quench?1:0; mNoQuench[id]=o.noQuench?1:0; mFixT[id]=o.fixT??NaN; mOx[id]=o.ox?1:0;
   mAlpha[id]=o.alpha??(st===GAS?0.4:1); mRadHeat[id]=o.radHeat??2; mAcid[id]=o.acid||0; mHeal[id]=o.heal||0;
-  mBusy[id]=(st===FIRE||(o.beh&&o.beh!==B_LAMP&&o.beh!==B_COIL))?2:(st===GAS||o.rad>0)?1:0;
+  mBusy[id]=o.busy!==undefined?o.busy:(st===FIRE||(o.beh&&o.beh!==B_LAMP&&o.beh!==B_COIL))?2:(st===GAS||o.rad>0)?1:0;
   mStatic[id]=(st===SOLID||st===SPECIAL)?1:0;mUpT[id]=1e9;mDnT[id]=-1e9;mBurnTo[id]=0;
   const c=hexRGB(o.color||'#888'); o.rgb=c;
   mGlowCol[id]=o.glowCol?pack(...hexRGB(o.glowCol)):0;

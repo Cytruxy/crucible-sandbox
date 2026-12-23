@@ -49,7 +49,7 @@ function selectMat(id){sel={kind:'mat',id};refreshSel()}
 function selectTool(t){if(!TOOLS.some(x=>x[0]===t))return;sel={kind:'tool',tool:t};refreshSel()}
 function stateName(id){return['empty','solid','powder','liquid','gas','fire','device'][mState[id]]}
 function refreshSel(){
-  if(ctrlU&&!(sel.kind==='tool'&&['pilot','sentry','mech','kaiju'].includes(sel.tool)))uRelease();
+  if(ctrlU&&G.mode!=='play'&&!(sel.kind==='tool'&&(sel.tool==='pilot'||UK[sel.tool])))uRelease();
   document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',sel.kind==='tool'&&b.dataset.tool===sel.tool&&(b.dataset.proj===undefined||+b.dataset.proj===projKind)));
   document.querySelectorAll('.mat[data-id],.el[data-z]').forEach(b=>{const on=sel.kind==='mat'&&(b.dataset.id?+b.dataset.id===sel.id:M[sel.id].el&&M[sel.id].el.z===+b.dataset.z);b.classList.toggle('on',on)});
   const card=$('selCard');
@@ -122,6 +122,7 @@ const GROUPS=[
   ['tools','Tools',['@dig','@erase','@launch','@heat','@cool','@wind','@spark','@ignite','@npc','@neutron','@gamma']],
   ['custom','Custom',null],
 ];
+for(const g of GROUPS)if(g[2]&&EXTRA[g[0]])g[2].push(...EXTRA[g[0]]);
 const tabsEl=$('tabs'),pane=$('pane');let curTab='basics';
 tabsEl.innerHTML=GROUPS.map(g=>`<button data-tab="${g[0]}">${g[1]}</button>`).join('');
 const flyEl=$('fly');let flyFor=null,flyT=0,flyAt=0;

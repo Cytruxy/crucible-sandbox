@@ -26,4 +26,6 @@ function step(){
   updParticles();
   updNPCs();
   updUnits();
+  if(G.dayOn)G.day=(G.day+1/(G.dayLen*HZ))%1;
+  hook('step');
 }

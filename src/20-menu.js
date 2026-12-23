@@ -15,6 +15,9 @@ function closePT(){if(!ptOverlay.classList.contains('open'))return;ptOverlay.cla
 $('ptClose').addEventListener('click',closePT);
 ptOverlay.addEventListener('click',e=>{if(e.target===ptOverlay)closePT()});
 
+el('panelX').addEventListener('click',closePanel);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&panelOn&&!ctrlU)closePanel()});
+
 /* ---- hover help ---- */
 const tipEl=$('tip');
 const TIPS={
@@ -46,7 +49,7 @@ const TABTIPS={basics:'Everyday materials such as sand, water, stone, wood, stea
 const SPEEDTIPS={'0.5':'Half speed, for watching reactions closely.','1':'Normal speed.','2':'Runs two ticks each frame.','3':'Runs three ticks each frame. Big scenes may get choppy.'};
 const DIRTIPS=['Points the gate or accelerator to the right.','Points it down.','Points it to the left.','Points it up.'];
 const PLACETIPS={auto:'Metals go down as solid blocks; other solid elements go down as loose grains.',block:'Solid elements go down as solid blocks that hold their shape.',grains:'Solid elements go down as loose grains that pile up like sand.'};
-const QTIPS={fast:'Half the pixels and simpler light, for slower computers.',high:'Draws at the resolution of your screen, with full light, shadows and glow.',uhd:'Draws at 3840 pixels wide or more, whatever your screen is. Needs a strong graphics card.'};
+const QTIPS={fast:'Draws at 720p, for slower computers.',qhd:'Draws at 2560 x 1440 and aims for 120 frames a second. It eases the resolution a little when a scene is too heavy.',high:'Draws at the resolution of your screen, with full light, shadows and glow.',uhd:'Draws at 3840 pixels wide or more, whatever your screen is. Needs a strong graphics card.'};
 const fmtC=v=>`${Math.round(v)} °C`;
 function autoDesc(t){
   const st=mState[t],n=[];
@@ -175,7 +178,7 @@ document.addEventListener('fullscreenchange',()=>$('tFull').classList.toggle('on
 if(!document.documentElement.requestFullscreen)$('tFull').hidden=true;
 
 /* ---- graphics quality ---- */
-const QKEY='crucible.quality.v2',QUAL=[['fast','Fast'],['high','Native'],['uhd','UHD 4K']];
+const QKEY='crucible.quality.v3',QUAL=[['fast','Fast'],['qhd','1440p'],['high','Native'],['uhd','UHD 4K']];
 function setQuality(q){
   quality=q;[...$('qualSeg').children].forEach(c=>c.classList.toggle('on',c.dataset.q===q));
   try{localStorage.setItem(QKEY,q)}catch(e){}
@@ -211,7 +214,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='+'||e.key==='=')zoomCenter(1.5);else if(e.key==='-'||e.key==='_')zoomCenter(1/1.5);else if(e.key==='0'){PX=0;clampView()}
 });
 updZoomUI();
-{let q='uhd';try{const s=localStorage.getItem(QKEY);if(QUAL.some(x=>x[0]===s))q=s}catch(e){}setQuality(q)}
+{let q='qhd';try{const s=localStorage.getItem(QKEY);if(QUAL.some(x=>x[0]===s))q=s}catch(e){}setQuality(q)}
 
 /* ---- keys ---- */
 document.addEventListener('keydown',e=>{

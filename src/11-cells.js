@@ -306,6 +306,7 @@ function radio(i,x,y,t){
   return false;
 }
 function behave(i,x,y,t,b){
+  if(b>=40){const f=BEHX[b];return f?f(i,x,y,t):false}
   switch(b){
     case B_CLONE:{
       if(life[i]<=0){const d=(rnd()*4)|0,nx=x+DX8[d],ny=y+DY8[d];if(nx>=0&&ny>=0&&nx<W&&ny<H){const tb=type[ny*W+nx];if(tb&&tb!==CLONE&&tb!==VOID&&tb!==WALL)life[i]=tb}}

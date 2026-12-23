@@ -77,7 +77,7 @@ function wipeWorld(){
     if(u===2){for(let r=0;r<CS;r++){const a=((y0+r)<<WB)+x0,b=a+CS;type.fill(0,a,b);temp.fill(AMB,a,b);life.fill(0,a,b);aux.fill(0,a,b);flags.fill(0,a,b)}continue} // generated, never touched since
     for(let r=0;r<CS;r++){const a=((y0+r)<<WB)+x0,b=a+CS;for(const A of Z)A.fill(0,a,b);temp.fill(AMB,a,b)}}
   cUsed.fill(0);cT.fill(0);cBusy.fill(0);cVeh.fill(0);cP.fill(0);cDirty.fill(1);cAmb.fill(AMB);surfY.fill(H-1);surfDirty=true;vTN=0;vHoles.length=0;
-  npcs.length=0;units.length=0;uRelease();pn=0;flashes.length=0;clearUndo();
+  hook('wipe');npcs.length=0;uRelease();units.length=0;pn=0;flashes.length=0;clearUndo();
 }
 /* after writing cells directly (world generation): find what each chunk holds */
 function indexChunks(c0,c1){

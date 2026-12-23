@@ -8,7 +8,7 @@
    A cell texel is RGB colour plus one byte: kind (top 3 bits) and strength (low 5 bits). */
 const cv=document.getElementById('cv'),ov=document.getElementById('ov'),ctx=ov.getContext('2d');
 const K_POW=1<<5,K_SOL=2<<5,K_MET=3<<5,K_LIQ=4<<5,K_GAS=5<<5,K_FIRE=6<<5,K_PLANT=7<<5;
-const SCX=4,SCY=4;let quality='uhd',OS=1,DPX=1,rc=0;
+const SCX=4,SCY=4;let quality='qhd',OS=1,DPX=1,rc=0;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const BB=new Uint32Array(700);
 {const st=[[400,90,8,0],[700,190,30,0],[1000,250,90,5],[1400,255,160,40],[2000,255,215,120],[3000,255,240,210],[6000,215,228,255],[7400,200,215,255]];
@@ -66,6 +66,7 @@ function solveLight(){
   const spot=(cx,cy,r,g,b)=>{const x=Math.floor(cx/(LG*s))-X0,y=Math.floor(cy/(LG*s))-Y0;if(x<0||y<0||x>=w||y>=h)return;const k=y*LT+x;lR[k]=Math.max(lR[k],r);lG_[k]=Math.max(lG_[k],g);lB[k]=Math.max(lB[k],b)};
   if(mouse.in)spot(mouse.x,mouse.y,0.95,0.88,0.74);
   for(const f of flashes)spot(f.x,f.y,2,1.5,0.9);
+  for(let k=0;k<fxL.length;k+=5)spot(fxL[k],fxL[k+1],fxL[k+2],fxL[k+3],fxL[k+4]);fxL.length=0;
   for(const L of [lR,lG_,lB])for(let it=0;it<2;it++){
     for(let y=0;y<h;y++){let k=y*LT;for(let x=0;x<w;x++,k++){const a=lA[k],d=a*a*(1.52-0.52*a);let v=L[k],t;
       if(x>0&&(t=L[k-1]*a)>v)v=t;if(y>0){if((t=L[k-LT]*a)>v)v=t;if(x>0&&(t=L[k-LT-1]*d)>v)v=t;if(x<w-1&&(t=L[k-LT+1]*d)>v)v=t}L[k]=v}}
@@ -194,7 +195,7 @@ const FS_BLUR=GLSL+`
 uniform sampler2D tSrc;uniform vec2 uDir;uniform vec2 uRes;out vec4 o;
 void main(){vec2 u=gl_FragCoord.xy/uRes;vec3 s=texture(tSrc,u).rgb*.196;s+=(texture(tSrc,u+uDir*1.411).rgb+texture(tSrc,u-uDir*1.411).rgb)*.297;s+=(texture(tSrc,u+uDir*3.294).rgb+texture(tSrc,u-uDir*3.294).rgb)*.094;s+=(texture(tSrc,u+uDir*5.18).rgb+texture(tSrc,u-uDir*5.18).rgb)*.011;o=vec4(s,1.);}`;
 const FS_MAIN=GLSL+`
-uniform sampler2D tCell,tLight,tBg,tG0,tG1;uniform vec2 uCam,uRes;uniform float uPx,uTime,uAmb,uGlow,uFlat,uDet;uniform vec4 uLR;uniform vec4 uFl[8];uniform int uFn;
+uniform sampler2D tCell,tLight,tBg,tG0,tG1,tSpr;uniform float uSprOn;uniform vec2 uCam,uRes;uniform float uPx,uTime,uAmb,uGlow,uFlat,uDet;uniform vec4 uLR;uniform vec4 uFl[8];uniform int uFn;
 out vec4 o;
 ivec2 SZ;
 vec4 cell(ivec2 p){return texelFetch(tCell,clamp(p,ivec2(0),SZ-1),0);}
@@ -249,22 +250,34 @@ void main(){
     if(gA>.002){float n=.72+.56*fbm(w*.16+vec2(uTime*.12,uTime*.2));vec3 c=cG/gA;col=mix(col,uFlat>.5?c:c*Lm,clamp(gA*n,0.,.93));}
     if(fA>.002){vec3 c=cF/fA;float n=.75+.5*vn(w*vec2(.7,.4)+vec2(0.,uTime*5.));float q=clamp(fA*n*1.5,0.,1.);col=mix(col,c*1.25,q*.85)+c*q*.35;}
   }
+  if(uSprOn>.5){vec4 sp=texture(tSpr,uv);if(sp.a>.003){vec3 lit=uFlat>.5?vec3(1.):max(Lm,vec3(.34));col=col*(1.-sp.a)+sp.rgb*lit;}}
   if(uFlat<.5){col+=glow;col+=add;vec2 v=uv-.5;col*=1.-dot(v,v)*.32;float mx=max(col.r,max(col.g,col.b));if(mx>1.)col=mix(col/mx,vec3(1.),clamp((mx-1.)*.45,0.,.85));}
   col+=(hs(ivec2(gl_FragCoord.xy))-.5)/255.;o=vec4(col,1.);
 }`;
 
+/* soft round or stretched dots and lines, many at once */
+const VS_FX=`#version 300 es
+precision highp float;layout(location=0) in vec4 aP;layout(location=1) in float aW;layout(location=2) in vec4 aC;uniform vec2 uCam,uV;out vec2 q;out vec4 c;flat out float len;
+void main(){vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1);vec2 d=aP.zw;float L=length(d),r=aW*.5;vec2 u=L>.001?d/L:vec2(1.,0.),n=vec2(-u.y,u.x);float s=mix(-r,L+r,k.x),t=mix(-r,r,k.y);vec2 w=aP.xy+u*s+n*t;q=vec2(s,t)/r;len=L/r;c=aC;vec2 z=(w-uCam)/uV*2.-1.;gl_Position=vec4(z.x,-z.y,0.,1.);}`;
+const FS_FX=`#version 300 es
+precision highp float;in vec2 q;in vec4 c;flat in float len;uniform float uAdd;out vec4 o;
+void main(){float x=q.x<0.?q.x:max(0.,q.x-len);float d=length(vec2(x,q.y));if(d>=1.)discard;float a=1.-d;a=uAdd>.5?a*a*(1.+a):smoothstep(0.,.75,a);if(len>0.)a*=mix(1.,1.-clamp(q.x/len,0.,1.)*.85,.8);o=vec4(c.rgb*c.a*a,uAdd>.5?0.:c.a*a);}`;
+
 /* ---- GPU set-up ---- */
-let gl=null,P={},TX={},FB={},glDead=false,softGL=false; // softGL: no graphics card, the processor draws
+let fxVA=null,noVA=null,fxVB=null,sprT=null,gl=null,P={},TX={},FB={},glDead=false,softGL=false; // softGL: no graphics card, the processor draws
 function glInit(){
   gl=cv.getContext('webgl2',{alpha:false,antialias:false,depth:false,powerPreference:'high-performance',desynchronized:true});if(!gl)return false;
   {const x=gl.getExtension('WEBGL_debug_renderer_info');softGL=/swiftshader|llvmpipe|software|basic render/i.test(x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):'')}
+  tqx=gl.getExtension('EXT_disjoint_timer_query_webgl2');tq=null;tqBusy=false;
   if(gl.getParameter(gl.MAX_TEXTURE_SIZE)<W){gl=null;return false}
   const sh=(k,s)=>{const o=gl.createShader(k);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)&&!gl.isContextLost())throw new Error('Shader: '+gl.getShaderInfoLog(o));return o};
-  const prog=f=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);const u={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS)||0;for(let k=0;k<n;k++){const a=gl.getActiveUniform(p,k).name.replace('[0]','');u[a]=gl.getUniformLocation(p,a)}return{p,u}};
-  P={bg:prog(FS_BG),glow:prog(FS_GLOW),blur:prog(FS_BLUR),main:prog(FS_MAIN)};
-  gl.bindVertexArray(gl.createVertexArray());gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+  const prog=(f,v)=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,v||VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);const u={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS)||0;for(let k=0;k<n;k++){const a=gl.getActiveUniform(p,k).name.replace('[0]','');u[a]=gl.getUniformLocation(p,a)}return{p,u}};
+  P={bg:prog(FS_BG),glow:prog(FS_GLOW),blur:prog(FS_BLUR),main:prog(FS_MAIN),fx:prog(FS_FX,VS_FX)};
+  fxVA=gl.createVertexArray();fxVB=gl.createBuffer();gl.bindVertexArray(fxVA);gl.bindBuffer(gl.ARRAY_BUFFER,fxVB);gl.bufferData(gl.ARRAY_BUFFER,fxA.byteLength,gl.DYNAMIC_DRAW);
+  for(const [l,n,o] of [[0,4,0],[1,1,16],[2,4,20]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,FXS*4,o);gl.vertexAttribDivisor(l,1)}
+  noVA=gl.createVertexArray();gl.bindVertexArray(noVA);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
   const t2=(w,h,ifmt,lin)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,ifmt,w,h);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,lin?gl.LINEAR:gl.NEAREST],[gl.TEXTURE_MAG_FILTER,lin?gl.LINEAR:gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t};
-  TX={cell:t2(W,H,gl.RGBA8,false),light:t2(LT,LT,gl.RGBA8,true),surf:t2(W,1,gl.R32F,false),t2};FB={};cDirty.fill(1);surfDirty=true;
+  sprT=null;TX={cell:t2(W,H,gl.RGBA8,false),light:t2(LT,LT,gl.RGBA8,true),surf:t2(W,1,gl.R32F,false),t2};FB={};cDirty.fill(1);surfDirty=true;
   return true;
 }
 let surfDirty=true;
@@ -273,14 +286,29 @@ cv.addEventListener('webglcontextrestored',()=>{glDead=false;try{glInit();fit()}
 function target(name,w,h){let f=FB[name];if(f&&f.w===w&&f.h===h)return f;if(f){gl.deleteTexture(f.t);gl.deleteFramebuffer(f.f)}const t=TX.t2(w,h,gl.RGBA8,true),fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return FB[name]={t,f:fb,w,h}}
 
 /* ---- fitting the picture to the window ---- */
+/* Quality sets the target size of the picture. drs (dynamic resolution) shrinks it a little when the graphics card
+   cannot keep up with 120 frames a second, and grows it back when there is room. */
+let drs=1,gpuMs=0,cpuMs=0,paceN=0;
+const QPIX={fast:1280*720,qhd:2560*1440,uhd:3840*2160};
 function fit(){
   const r=cv.parentElement.getBoundingClientRect();const cx=VX+viewW()/2,cy=VY+viewH()/2;CSSW=Math.max(200,r.width);CSSH=Math.max(120,r.height);
-  const dpr=window.devicePixelRatio||1;let s=quality==='fast'?Math.min(1,dpr)*0.75:quality==='high'?dpr:Math.max(dpr,3840/CSSW);
-  s=Math.min(s,quality==='uhd'?4:3);const mp=CSSW*CSSH*s*s;if(mp>9.2e6)s*=Math.sqrt(9.2e6/mp);if(softGL&&!window.__fullres)s=Math.min(s,0.5);
-  cv.width=Math.round(CSSW*s);cv.height=Math.round(CSSH*s);DPX=cv.width/CSSW;OS=Math.min(dpr,s*1.0001<dpr?1:dpr);ov.width=Math.round(CSSW*OS);ov.height=Math.round(CSSH*OS);
+  const dpr=window.devicePixelRatio||1;let s=quality==='high'?Math.min(3,dpr):Math.sqrt(QPIX[quality]/(CSSW*CSSH));
+  s=Math.min(s,4)*drs;const mp=CSSW*CSSH*s*s;if(mp>9.2e6)s*=Math.sqrt(9.2e6/mp);if(softGL&&!window.__fullres)s=Math.min(s,0.5);
+  cv.width=Math.round(CSSW*s);cv.height=Math.round(CSSH*s);DPX=cv.width/CSSW;OS=Math.max(1,Math.min(2,dpr));ov.width=Math.round(CSSW*OS);ov.height=Math.round(CSSH*OS);
   lookAt(cx,cy);
 }
-function onQuality(){fit()}
+/* measures the graphics card where the browser allows it */
+let tq=null,tqx=null,tqBusy=false;
+function gpuBegin(){if(!tqx||tqBusy)return false;if(!tq)tq=gl.createQuery();gl.beginQuery(tqx.TIME_ELAPSED_EXT,tq);return true}
+function gpuEnd(){gl.endQuery(tqx.TIME_ELAPSED_EXT);tqBusy=true}
+function gpuRead(){if(!tqBusy)return;if(gl.getQueryParameter(tq,gl.QUERY_RESULT_AVAILABLE)){if(!gl.getParameter(tqx.GPU_DISJOINT_EXT)){const v=gl.getQueryParameter(tq,gl.QUERY_RESULT)/1e6;gpuMs=gpuMs?gpuMs*0.9+v*0.1:v}tqBusy=false}}
+/* twice a second: keep the picture inside the time a 120 Hz frame has */
+function paceTick(){
+  if(softGL||document.hidden||genBusy())return;
+  if(gpuMs>0){if(gpuMs>6.4){if(++paceN>=2&&drs>0.6){paceN=0;drs=Math.max(0.6,drs*Math.max(0.85,Math.sqrt(5.6/gpuMs)));fit()}}else if(gpuMs<4.4&&drs<1){if(++paceN>=6){paceN=0;drs=Math.min(1,drs*1.07);fit()}}else paceN=0}
+  else if(fps<50){if(++paceN>=4&&drs>0.6){paceN=0;drs=Math.max(0.6,drs*0.88);fit()}}else paceN=0;
+}
+function onQuality(){drs=1;gpuMs=0;fit()}
 window.addEventListener('resize',fit);
 try{glInit()}catch(e){console.error(e);gl=null}
 
@@ -315,38 +343,61 @@ function bgBlend(x){const L=typeof BIOMES!=='undefined'&&BIOMES.length?BIOMES:[{
     for(const k of BGK){const c=bgV[g[k]]||(bgV[g[k]]=hexRGB(g[k]||DEFBG[k]).map(v=>v/255));for(let q=0;q<3;q++)out[k][q]+=c[q]*w}for(let q=0;q<4;q++)out.hill[q]+=p[q]*w;out.tree+=p[4]*w}
   if(ws>0){for(const k of BGK)for(let q=0;q<3;q++)out[k][q]/=ws;for(let q=0;q<4;q++)out.hill[q]/=ws;out.tree/=ws}return out}
 
+/* ---- smooth sprites: a canvas over the view, in cells, lit like the world ---- */
+const spc=mk(4,4),sg=spc.getContext('2d');let sprUsed=false;
+function drawSprites(){
+  const w=cv.width,h=cv.height;if(spc.width!==w||spc.height!==h){spc.width=w;spc.height=h}else{sg.setTransform(1,0,0,1,0,0);sg.clearRect(0,0,w,h)}
+  const k=w/viewW();sg.setTransform(k,0,0,k,-CX0*k,-CY0*k);sg.lineCap='round';sg.lineJoin='round';
+  hook('back',sg);
+  for(const u of units){const K=UK[u.kind];if(!K.draw||u.riding)continue;const b=uBox(u);if(b[1]<CX0-20||b[0]>CX0+viewW()+20||b[3]<CY0-20||b[2]>CY0+viewH()+20)continue;
+    sg.save();sg.translate((u.ox-u.x)*(1-RA),(u.oy-u.y)*(1-RA));if(u.hit>2)sg.filter='brightness(1.5)';try{K.draw(sg,u)}catch(e){if(!K.err){K.err=1;console.error(u.kind,e)}}sg.restore()}
+  hook('draw',sg);
+}
+/* additive or plain batch of light effects into the bound target */
+function drawFx(add,fb,w,h){const n=add?fxBn:fxAn;if(!n)return;const u=draw(P.fx,fb,w,h);gl.bindVertexArray(fxVA);gl.bindBuffer(gl.ARRAY_BUFFER,fxVB);gl.bufferSubData(gl.ARRAY_BUFFER,0,add?fxB:fxA,0,n*FXS);
+  gl.uniform2f(u.uCam,CX0,CY0);gl.uniform2f(u.uV,viewW(),viewH());gl.uniform1f(u.uAdd,add?1:0);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,add?gl.ONE:gl.ONE_MINUS_SRC_ALPHA);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n);gl.disable(gl.BLEND);gl.bindVertexArray(noVA)}
+
 /* ---- one frame ---- */
+let CX0=0,CY0=0; // top left of the picture, with shake
 function draw(p,fb,w,h){gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,w,h);gl.useProgram(p.p);return p.u}
 const bindT=(u,k,t)=>{gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(u,k)},tri=()=>gl.drawArrays(gl.TRIANGLES,0,3);
 let ambLight=0.4;
 function render(){
+  const rt0=performance.now();
   rc++;if(gl&&glDead)return;
+  const sk=G.shake;CX0=VX+(sk?Math.sin(rc*1.9)*sk:0);CY0=VY+(sk?Math.cos(rc*2.3)*sk:0);
   collectSprites();
   if(gl){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,TX.cell)}
   sendChunks();
   if(safeMode)flashes.length=0;
-  if(gl)renderGL();else render2D();
+  drawSprites();
+  if(gl){gpuRead();const q=gpuBegin();renderGL();if(q)gpuEnd()}else render2D();
+  fxAn=fxBn=0;
   for(let k=flashes.length-1;k>=0;k--)if(++flashes[k].t>14)flashes.splice(k,1);
   drawOverlay();
   if(rc%12===0)drawMini();
+  cpuMs=cpuMs*0.95+(performance.now()-rt0)*0.05;
 }
 function renderGL(){
   const t=safeMode?0:performance.now()/1000%3600,w=cv.width,h=cv.height,hv=heatView?1:0;
   if(surfDirty){surfDirty=false;gl.bindTexture(gl.TEXTURE_2D,TX.surf);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W,1,gl.RED,gl.FLOAT,Float32Array.from(surfY))}
   if((rc&1)||camGo){solveLight();gl.bindTexture(gl.TEXTURE_2D,TX.light);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,lWn,lHn,gl.RGBA,gl.UNSIGNED_BYTE,lBuf)}
   const bs=quality==='fast'?0.5:Math.min(1,(quality==='uhd'?2560:1600)/w),bw=Math.max(2,Math.round(w*bs)),bh=Math.max(2,Math.round(h*bs)),cx=VX+viewW()/2,cy=VY+viewH()/2;
-  if(!hv){const T=target('bg',bw,bh),u=draw(P.bg,T.f,bw,bh),b=bgBlend(cx);gl.uniform2f(u.uCam,VX,VY);gl.uniform2f(u.uRes,bw,bh);gl.uniform2f(u.uMid2,cx,cy);gl.uniform1f(u.uPx,PX*bw/CSSW);gl.uniform1f(u.uTime,t);
+  if(!hv){const T=target('bg',bw,bh),u=draw(P.bg,T.f,bw,bh),b=bgBlend(cx);gl.uniform2f(u.uCam,CX0,CY0);gl.uniform2f(u.uRes,bw,bh);gl.uniform2f(u.uMid2,cx,cy);gl.uniform1f(u.uPx,PX*bw/CSSW);gl.uniform1f(u.uTime,t);
     gl.uniform3fv(u.uSkyT,b.skyTop);gl.uniform3fv(u.uSkyL,b.skyLow);gl.uniform3fv(u.uHaze,b.haze);gl.uniform3fv(u.uFar,b.far);gl.uniform3fv(u.uMid,b.mid);gl.uniform3fv(u.uNear,b.near);gl.uniform3fv(u.uCave,b.cave);gl.uniform4fv(u.uHill,b.hill);gl.uniform1f(u.uTree,b.tree);bindT(u.tSurf,0,TX.surf);tri()}
   const gs=Math.min(0.25,480/w),gw=Math.max(2,Math.round(w*gs)),gh=Math.max(2,Math.round(h*gs)),g2=Math.max(2,gw>>2),h2=Math.max(2,gh>>2);
   const A=target('g0',gw,gh),A2=target('g0b',gw,gh),B=target('g1',g2,h2),B2=target('g1b',g2,h2);
-  {const u=draw(P.glow,A.f,gw,gh);gl.uniform2f(u.uCam,VX,VY);gl.uniform2f(u.uRes,gw,gh);gl.uniform1f(u.uPx,PX*gw/CSSW);bindT(u.tCell,0,TX.cell);tri()}
+  {const u=draw(P.glow,A.f,gw,gh);gl.uniform2f(u.uCam,CX0,CY0);gl.uniform2f(u.uRes,gw,gh);gl.uniform1f(u.uPx,PX*gw/CSSW);bindT(u.tCell,0,TX.cell);tri()}
+  drawFx(true,A.f,gw,gh);
   const blur=(s,d,dx,dy)=>{const u=draw(P.blur,d.f,d.w,d.h);gl.uniform2f(u.uRes,d.w,d.h);gl.uniform2f(u.uDir,dx/s.w,dy/s.h);bindT(u.tSrc,0,s.t);tri()};
   blur(A,B,1.5,0);blur(B,B2,0,1.3);blur(B2,B,1.6,0);blur(B,B2,0,1.6);blur(A,A2,1,0);blur(A2,A,0,1);
-  const u=draw(P.main,null,w,h);gl.uniform2f(u.uCam,VX,VY);gl.uniform2f(u.uRes,w,h);gl.uniform1f(u.uPx,PX*w/CSSW);gl.uniform1f(u.uTime,t);gl.uniform1f(u.uAmb,ambLight);gl.uniform1f(u.uGlow,glowOn&&!hv?(safeMode?0.5:1):0);gl.uniform1f(u.uFlat,hv);
+  if(!sprT)sprT=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,sprT);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,spc);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+  for(const [a,b] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b);
+  const u=draw(P.main,null,w,h);gl.uniform2f(u.uCam,CX0,CY0);gl.uniform2f(u.uRes,w,h);gl.uniform1f(u.uPx,PX*w/CSSW);gl.uniform1f(u.uTime,t);gl.uniform1f(u.uAmb,ambLight);gl.uniform1f(u.uGlow,glowOn&&!hv?(safeMode?0.5:1):0);gl.uniform1f(u.uFlat,hv);
   gl.uniform1f(u.uDet,Math.max(0,Math.min(1,(PX*w/CSSW-1.6)/4)));gl.uniform4f(u.uLR,lX,lY,1/(LG*lS),1/LT);
   const F=new Float32Array(32),fn=Math.min(8,flashes.length);for(let k=0;k<fn;k++){const f=flashes[flashes.length-1-k];F[k*4]=f.x+0.5;F[k*4+1]=f.y+0.5;F[k*4+2]=f.r*(0.6+f.t/10);F[k*4+3]=(1-f.t/14)*(f.n?-1:1)}
   gl.uniform4fv(u.uFl,F);gl.uniform1i(u.uFn,fn);
-  bindT(u.tCell,0,TX.cell);bindT(u.tLight,1,TX.light);bindT(u.tBg,2,FB.bg?FB.bg.t:TX.light);bindT(u.tG0,3,A.t);bindT(u.tG1,4,B2.t);tri();gl.activeTexture(gl.TEXTURE0);
+  bindT(u.tCell,0,TX.cell);bindT(u.tLight,1,TX.light);bindT(u.tBg,2,FB.bg?FB.bg.t:TX.light);bindT(u.tG0,3,A.t);bindT(u.tG1,4,B2.t);gl.uniform1f(u.uSprOn,1);bindT(u.tSpr,5,sprT);tri();gl.activeTexture(gl.TEXTURE0);drawFx(false,null,w,h);drawFx(true,null,w,h);
 }
 /* plain picture for browsers without WebGL2 */
 let c2=null,o2=null;
@@ -357,13 +408,14 @@ function render2D(){if(!c2){c2=cv.getContext('2d');o2=mk(4,4)}const x0=Math.max(
 
 /* ---- pointer, aim lines, health bars: drawn over the picture ---- */
 function drawOverlay(){
-  const k=PX*OS/SCX;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,ov.width,ov.height);ctx.setTransform(k,0,0,k,-VX*PX*OS,-VY*PX*OS);
+  const k=PX*OS/SCX;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,ov.width,ov.height);ctx.setTransform(k,0,0,k,-CX0*PX*OS,-CY0*PX*OS);
   const thin=1.4*OS/k;
   if(mouse.in&&!mouse.line){ctx.strokeStyle='rgba(0,0,0,.45)';ctx.lineWidth=thin*2.2;ctx.beginPath();ctx.arc((mouse.x+0.5)*SCX,(mouse.y+0.5)*SCY,Math.max(1.5,brush-0.5)*SCX,0,6.2832);ctx.stroke();ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=thin;ctx.stroke()}
   if(mouse.aim){const pts=aimPath();if(pts.length>1){ctx.save();ctx.strokeStyle='rgba(255,226,160,0.85)';ctx.lineWidth=Math.max(thin,SCX*0.5);ctx.setLineDash([SCX*2,SCX*2]);ctx.beginPath();ctx.moveTo(pts[0][0]*SCX,pts[0][1]*SCY);for(const q of pts)ctx.lineTo(q[0]*SCX,q[1]*SCY);ctx.stroke();ctx.restore()}}
   if(war.on)drawWar(ctx);
   drawPilot(ctx);
   drawUnitsHud(ctx);
+  hook('hud',ctx);
   if(mouse.line){const le=lineEnd();ctx.save();ctx.strokeStyle=mouse.lineBtn===2?'rgba(255,90,60,1)':'rgba(237,237,237,1)';ctx.globalAlpha=0.5;ctx.lineCap='round';ctx.lineWidth=Math.max(1,brush*2-1)*SCX;ctx.beginPath();ctx.moveTo((mouse.line.x0+0.5)*SCX,(mouse.line.y0+0.5)*SCY);ctx.lineTo((le[0]+0.5)*SCX,(le[1]+0.5)*SCY);ctx.stroke();ctx.restore()}
   ctx.setTransform(1,0,0,1,0,0);
 }

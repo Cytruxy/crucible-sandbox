@@ -32,7 +32,9 @@ function explode(cx,cy,power,nuclear){
   if(boomBudget<=0){const i=cy*W+cx;temp[i]+=power*150;return}
   boomBudget--;
   const r=Math.min(46,(power*2.3)|0)+2,r2=r*r;wakeRect(cx-r-1,cy-r-1,cx+r+1,cy+r+1);
-  flashes.push({x:cx,y:cy,r,t:0,n:!!nuclear});
+  flashes.push({x:cx,y:cy,r,t:0,n:!!nuclear});if(power>3)shake(Math.min(5,power*0.22)*Math.max(0,1-Math.hypot(cx-VX-viewW()/2,cy-VY-viewH()/2)/(viewW()+200)));
+  for(let k=0,m=Math.min(60,power*7);k<m;k++){const a=rnd()*6.283,v=rnd()*power*0.16+0.15;fxP(cx,cy,Math.cos(a)*v,Math.sin(a)*v-0.25,30+rnd()*70,0.3+rnd()*0.6,k&3?'#ffb057':'#fff1c4',{g:0.014,add:true,streak:3.5,drag:0.012})}
+  for(let k=0,m=Math.min(26,power*3);k<m;k++){const a=rnd()*6.283,v=rnd()*0.35;fxP(cx+Math.cos(a)*r*0.4,cy+Math.sin(a)*r*0.4,Math.cos(a)*v,Math.sin(a)*v-0.08,120+rnd()*160,r*0.3+rnd()*r*0.25,'#4a4541',{drag:0.02,a:0.34,grow:0.02})}
   for(let dy=-r;dy<=r;dy++){const y=cy+dy;if(y<0||y>=H)continue;
     for(let dx=-r;dx<=r;dx++){const x=cx+dx;if(x<0||x>=W)continue;const d2=dx*dx+dy*dy;if(d2>r2)continue;
       const i=y*W+x,t=type[i],d=Math.sqrt(d2),f=1-d/r;if(pPass(t))addP(i,power*0.4*f);
@@ -49,6 +51,7 @@ function explode(cx,cy,power,nuclear){
     }}
   for(const n of npcs){const ddx=n.x-cx,ddy=(n.y-n.h*0.4)-cy,d=Math.hypot(ddx,ddy);if(d<r*1.4){const f=1-d/(r*1.4);n.hp-=power*14*f;n.vx+=(ddx/(d||1))*power*0.5*f;n.vy+=(ddy/(d||1))*power*0.5*f-1;n.air=true;if(f>0.4)n.burn=Math.max(n.burn,60)}}
   if(units.length)uBlast(cx,cy,power,r);
+  hook('boom',cx,cy,power);sfx('boom',cx,cy,Math.min(1,0.25+power/14));
   if(nuclear){for(let k=0;k<40;k++)emit(cx,cy,0,3);for(let k=0;k<20;k++)emit(cx,cy,1,1.6)}
 }
 function detonate(i,x,y,t){const p=mBoom[t];setCell(i,FIREM);temp[i]=1500;explode(x,y,p,false)}

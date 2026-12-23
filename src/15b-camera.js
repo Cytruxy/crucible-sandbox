@@ -18,6 +18,7 @@ let camGo=null;
 function flyTo(x,y,px){camGo={x0:VX+viewW()/2,y0:VY+viewH()/2,p0:PX,x,y,p:px||PX,t:0,d:Math.hypot(x-VX-viewW()/2,y-VY-viewH()/2)};if(safeMode){camGo=null;lookAt(x,y,px)}}
 const camKeys={l:false,r:false,u:false,d:false};
 function camTick(dt){
+  G.shake*=Math.pow(0.92,dt/8);if(G.shake<0.03)G.shake=0;
   if(camGo){const g=camGo;g.t=Math.min(1,g.t+dt/(500+Math.min(900,g.d*0.35)));const e=g.t<0.5?4*g.t**3:1-(-2*g.t+2)**3/2,dip=1-Math.min(0.75,g.d/3200)*Math.sin(Math.PI*e);
     const keep=camGo;lookAt(g.x0+(g.x-g.x0)*e,g.y0+(g.y-g.y0)*e,(g.p0+(g.p-g.p0)*e)*dip);camGo=keep.t<1?keep:null;return}
   const kx=(camKeys.r?1:0)-(camKeys.l?1:0),ky=(camKeys.d?1:0)-(camKeys.u?1:0);

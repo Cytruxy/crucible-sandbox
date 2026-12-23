@@ -15,7 +15,8 @@ except FileNotFoundError:
     pass  # node is optional; it only checks syntax
 finally:
     os.unlink(f.name)
-html = rd('head.html') + '<style>\n' + rd('style.css') + '</style>\n</head>\n<body>\n' + rd('body.html') + '<script>\n' + js + '</script>\n</body>\n</html>\n'
+css = rd('style.css') + ''.join(open(p, encoding='utf-8').read() for p in sorted(glob.glob(os.path.join(here, 'src', '*.css'))) if not p.endswith('style.css'))
+html = rd('head.html') + '<style>\n' + css + '</style>\n</head>\n<body>\n' + rd('body.html') + '<script>\n' + js + '</script>\n</body>\n</html>\n'
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, 'index.html')
 open(out, 'w', encoding='utf-8').write(html)
 print(f'{out}: {len(html):,} bytes from {len(parts)} modules')
