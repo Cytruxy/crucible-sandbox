@@ -185,7 +185,7 @@ void main(){
   float wet=0.;vec3 wetC=vec3(0.);
   if(w.y>=0.){
   if(uPx<1.6){// far view: average the cells under the pixel
-    int n=uPx<.3?4:uPx<.6?3:2;vec3 s=vec3(0.);float mc=.90+.22*fbm(w*.07);
+    int n=uPx<.3?4:uPx<.6?3:2;vec3 s=vec3(0.);float mc=.88+.24*fbm(w*.07);{vec4 fb=blocks(w*vec2(.075,.10)+vn(w*.05)*.8);mc*=1.+(fb.y-.5)*.16+dot(fb.zw,ld)*.24*smoothstep(.40,.03,fb.x)-.26*(1.-smoothstep(0.,.07,fb.x));mc*=mix(.90,1.12,vn(vec2(w.x*.02,w.y*.16)));}
     for(int a=0;a<n;a++)for(int b=0;b<n;b++){vec2 q=w+(vec2(a,b)+.5)/float(n)/uPx-.5/uPx;vec4 c=cell(ivec2(floor(q)));int m=int(c.a*255.+.5),k=m>>5;
       if(k==0)s+=col;else if(k==5)s+=mix(col,c.rgb*Lm,float(m&31)/31.);else if(k==6)s+=col+c.rgb*float(m&31)/31.;else{float e=float(m&7)/7.;if(k==4)s+=mix(col,c.rgb*Lm,.88)+c.rgb*e*.45;else s+=uFlat>.5?c.rgb:c.rgb*mc*Lm+c.rgb*e*.6;}}
     col=s/float(n*n);

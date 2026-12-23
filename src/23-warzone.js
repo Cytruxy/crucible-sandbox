@@ -17,7 +17,7 @@ function startWarzone(){
   {const {x,y,w,h}=AR;for(let k=0;k<w;k++){setCell(y*W+x+k,WALL);setCell((y+h-1)*W+x+k,WALL)}for(let k=0;k<h;k++){setCell((y+k)*W+x,WALL);setCell((y+k)*W+x+w-1,WALL)}}
   const tops=new Int32Array(W),wl=Math.round(AR.y+AR.h*0.86);
   for(let x=AR.x+1;x<AR.x+AR.w-1;x++){const top=Math.max(Math.round(AR.y+AR.h*0.25),Math.min(AR.y+AR.h-4,hgt(x)));tops[x]=surfY[x]=top;const dd=3+((rnd()*2)|0);
-    for(let y=top;y<AR.y+AR.h-1;y++){const i=y*W+x;setCell(i,y<top+dd?DIRT:STONE)}}
+    for(let y=top;y<AR.y+AR.h-1;y++){const i=y*W+x;setCell(i,y<top+2?TURF:y<top+dd?DIRT:STONE)}}
   for(let y=wl;y<AR.y+AR.h-1;y++)for(let x=AR.x+1;x<AR.x+AR.w-1;x++){const i=y*W+x;if(!type[i])setCell(i,WATER)}
   // bunkers
   const S=Math.max(1,Math.round(AR.w/420));

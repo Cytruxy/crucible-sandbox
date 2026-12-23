@@ -128,7 +128,7 @@ function colorChunk(c){
         if(bh===B_REP||bh===B_NOT||bh===B_ACC){if(((x+y)&1)===0)c0=mix(c0,0xff000000,0.25);if(life[i]>0&&bh===B_REP&&!safeMode)c0=mix(c0,SPARK,0.5);
           if(bh===B_ACC){const d=aux[i]&3,along=d&1?y:x,ph=((along+(d>=2?frame:-frame)*0.5)%6+6)%6;if(ph<1.5)c0=mix(c0,0xffffe0a0,0.35);if(life[i]>0&&!safeMode){c0=mix(c0,0xffffb0ff,0.6);e=26}}}
         if(t===WHEEL){if((x+y)&1)c0=scaleC(c0,1.7)}
-        else if(mMech[t]||mDirM[t]){const on=life[i]>0||t===BOOST;if(((x+y)&1)===0)c0=mix(c0,0xff000000,0.16);
+        else if(mMech[t]||mDirM[t]){const on=life[i]>0||t===BOOST;if(((x+y)&1)===0)c0=mix(c0,0xff000000,0.05);
           if(mDirM[t]){const d=aux[i]&3,along=d&1?y:x,sg=d>=2?1:-1,ph=(((along+sg*(on&&!safeMode?(frame>>2):0))%5)+5)%5;if(ph<1)c0=mix(c0,0xffffffff,0.25)}
           else if(on&&!safeMode&&((x+y+(frame>>3))&3)===0)c0=mix(c0,0xffffffff,0.18);
           if(on&&bh===B_ENG)c0=mix(c0,ENGHOT,0.22)}
