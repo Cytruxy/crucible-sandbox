@@ -9,8 +9,9 @@ function loop(now){
   if(!genShown){genShown=true;genUi(1);hook('ready')}
   const d=Math.min(50,dt);let did=0;
   camTick(d);applyBrush();autoFire();warTick(dt);
-  if(running){let k=d*HZ/1000*speed;const r=Math.round(k);if(r>0&&Math.abs(k-r)<0.16)k=r;simAcc=Math.min(simAcc+k,8);const t0=performance.now();
-    while(simAcc>=0.999){simAcc-=1;step();did++;if(performance.now()-t0>7){simAcc=0;break}}RA=Math.max(0,Math.min(1,simAcc))}else RA=1;
+  if(running){let k=d*HZ/1000*speed;const r=Math.round(k);if(r>0&&Math.abs(k-r)<0.16)k=r;simAcc=Math.min(simAcc+k,8);const t0=performance.now(),ms=Math.max(2,Math.min(7,7.4-cpuMs)); // what drawing leaves of a 120 Hz frame
+    
+    while(simAcc>=0.999){simAcc-=1;step();did++;if(performance.now()-t0>ms){simAcc=0;break}}RA=Math.max(0,Math.min(1,simAcc))}else RA=1;
   pilotFollow();uFollow();hook('frame',dt);
   fxTick(did);render();
   if(++statT%30===0){updStats();if(mouse.in&&!ctrlU)readout()}

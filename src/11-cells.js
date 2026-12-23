@@ -403,7 +403,7 @@ function updateCell(i,x,y,t){
 }
 /* heat moves between touching cells, in awake chunks only. A strong flow keeps a chunk awake and wakes its neighbour. */
 function heatPair(i,j){const ti=type[i],tj=type[j],dT=temp[j]-temp[i];if(dT<0.05&&dT>-0.05)return 0;const ci=mCap[ti],cj=mCap[tj],q=dT*mK[ti]*mK[tj]*2*ci*cj/(ci+cj);temp[i]+=q/ci;temp[j]-=q/cj;return (dT>10||dT<-10)&&(q>0.5||q<-0.5)?1:0}
-function heatPass(){for(let c=0;c<NC;c++)if(cT[c])heatChunk(c)}
+function heatPass(){for(let c=0;c<NC;c++)if(cT[c]&&!(lod&&rests(c&(CW-1),c>>CWB)))heatChunk(c)}
 function heatRow(i,down,amb){let hot=0;
       for(let k=0;k<CS;k++,i++){const ti=type[i];
         if(elec[i])elec[i]=elec[i]>2?elec[i]-2:0;if(ecool[i])ecool[i]=ecool[i]>2?ecool[i]-2:0;
@@ -416,11 +416,12 @@ function heatRow(i,down,amb){let hot=0;
 function heatChunk(c){
     const cx=c&(CW-1),cy=c>>CWB,x0=cx<<CB,y0=cy<<CB,amb=cAmb[c],y1=y0+CS;let hot=0;
     for(let y=y0;y<y1;y++)hot|=heatRow((y<<WB)+x0,y<y1-1,amb);
-    if(hot&&cT[c]<10)cT[c]=10;
+    // heat alone keeps a chunk going only near the view: rock around far-off magma would never rest
+    if(hot&&cT[c]<10&&nearView(c))cT[c]=10;
     // borders: right and bottom always, left and top only when that neighbour is asleep and will not do it
     if(cx<CW-1){let h=0;for(let y=y0,i=(y0<<WB)+x0+CM;y<y1;y++,i+=W)h|=heatPair(i,i+1);if(h&&cT[c+1]<10)softWake(c+1)}
     if(cy<CH-1){let h=0;for(let k=0,i=((y1-1)<<WB)+x0;k<CS;k++,i++)h|=heatPair(i,i+W);if(h&&cT[c+CW]<10)softWake(c+CW)}
     if(cx>0&&!cT[c-1]){let h=0;for(let y=y0,i=(y0<<WB)+x0;y<y1;y++,i+=W)h|=heatPair(i-1,i);if(h)softWake(c-1)}
     if(cy>0&&!cT[c-CW]){let h=0;for(let k=0,i=(y0<<WB)+x0;k<CS;k++,i++)h|=heatPair(i-W,i);if(h)softWake(c-CW)}
 }
-function softWake(c){if(cGen[c]!==uGen)saveChunk(c);cT[c]=10;cUsed[c]=1}
+function softWake(c){if(!nearView(c))return;if(cGen[c]!==uGen)saveChunk(c);cT[c]=10;cUsed[c]=1}

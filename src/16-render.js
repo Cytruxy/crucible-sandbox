@@ -211,13 +211,15 @@ function collectSprites(){
     fxQ(true,x,y,-vx*l,-vy*l,k===3?0.95:0.8,c[0],c[1],c[2],0.95);fxQ(true,x,y,0,0,k===3?3.4:2.6,c[0],c[1],c[2],0.35)}
 }
 const PRC=[[.75,1,.45],[.45,.85,1],[1,.55,.85],[1,.80,.42]]; // gamma, neutron, proton, bullet
-let upN=0;
+let upN=0,sendAt=0;const SEND_MS=3.5;
 function sendChunks(){
   let n=0;const t0=performance.now();upN=0;
   const one=c=>{colorChunk(c);for(let k=spH[c];k>=0;k=spX[k])cb[spI[k]]=spC[k];if(gl){gl.texSubImage2D(gl.TEXTURE_2D,0,(c&(CW-1))<<CB,(c>>CWB)<<CB,CS,CS,gl.RGBA,gl.UNSIGNED_BYTE,cbU8)}upN++};
-  for(let cy=nvY0;cy<=nvY1;cy++)for(let cx=nvX0;cx<=nvX1;cx++){const c=cy*CW+cx;if(cT[c]||cDirty[c]||spH[c]>=0||(pressView&&cP[c])){one(c);if((++n&15)===0&&performance.now()-t0>14)return}}
+  // the view, from where the last frame ran out of time: zoomed far out, a busy world takes a few frames to go round
+  const nw=nvX1-nvX0+1,m=nw*(nvY1-nvY0+1);if(sendAt>=m)sendAt=0;
+  for(let k=0;k<m;k++){const q=(sendAt+k)%m,c=(nvY0+((q/nw)|0))*CW+nvX0+q%nw;if(cT[c]||cDirty[c]||spH[c]>=0||(pressView&&cP[c])){one(c);if((++n&7)===0&&performance.now()-t0>(lodAll?2:SEND_MS)){sendAt=(q+1)%m;return}}}
   // spare time: colour the rest of the map, so travelling and the mini map are ready
-  for(let k=0;k<NC&&performance.now()-t0<3.5;k++){idleC=(idleC+1)%NC;if(cDirty[idleC])one(idleC)}
+  for(let k=0;k<NC&&performance.now()-t0<(lodAll?1.5:3);k++){idleC=(idleC+1)%NC;if(cDirty[idleC])one(idleC)}
 }
 let idleC=0;
 

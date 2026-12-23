@@ -2540,7 +2540,7 @@ function updateCell(i,x,y,t){
 }
 /* heat moves between touching cells, in awake chunks only. A strong flow keeps a chunk awake and wakes its neighbour. */
 function heatPair(i,j){const ti=type[i],tj=type[j],dT=temp[j]-temp[i];if(dT<0.05&&dT>-0.05)return 0;const ci=mCap[ti],cj=mCap[tj],q=dT*mK[ti]*mK[tj]*2*ci*cj/(ci+cj);temp[i]+=q/ci;temp[j]-=q/cj;return (dT>10||dT<-10)&&(q>0.5||q<-0.5)?1:0}
-function heatPass(){for(let c=0;c<NC;c++)if(cT[c])heatChunk(c)}
+function heatPass(){for(let c=0;c<NC;c++)if(cT[c]&&!(lod&&rests(c&(CW-1),c>>CWB)))heatChunk(c)}
 function heatRow(i,down,amb){let hot=0;
       for(let k=0;k<CS;k++,i++){const ti=type[i];
         if(elec[i])elec[i]=elec[i]>2?elec[i]-2:0;if(ecool[i])ecool[i]=ecool[i]>2?ecool[i]-2:0;
@@ -2553,14 +2553,15 @@ function heatRow(i,down,amb){let hot=0;
 function heatChunk(c){
     const cx=c&(CW-1),cy=c>>CWB,x0=cx<<CB,y0=cy<<CB,amb=cAmb[c],y1=y0+CS;let hot=0;
     for(let y=y0;y<y1;y++)hot|=heatRow((y<<WB)+x0,y<y1-1,amb);
-    if(hot&&cT[c]<10)cT[c]=10;
+    // heat alone keeps a chunk going only near the view: rock around far-off magma would never rest
+    if(hot&&cT[c]<10&&nearView(c))cT[c]=10;
     // borders: right and bottom always, left and top only when that neighbour is asleep and will not do it
     if(cx<CW-1){let h=0;for(let y=y0,i=(y0<<WB)+x0+CM;y<y1;y++,i+=W)h|=heatPair(i,i+1);if(h&&cT[c+1]<10)softWake(c+1)}
     if(cy<CH-1){let h=0;for(let k=0,i=((y1-1)<<WB)+x0;k<CS;k++,i++)h|=heatPair(i,i+W);if(h&&cT[c+CW]<10)softWake(c+CW)}
     if(cx>0&&!cT[c-1]){let h=0;for(let y=y0,i=(y0<<WB)+x0;y<y1;y++,i+=W)h|=heatPair(i-1,i);if(h)softWake(c-1)}
     if(cy>0&&!cT[c-CW]){let h=0;for(let k=0,i=(y0<<WB)+x0;k<CS;k++,i++)h|=heatPair(i-W,i);if(h)softWake(c-CW)}
 }
-function softWake(c){if(cGen[c]!==uGen)saveChunk(c);cT[c]=10;cUsed[c]=1}
+function softWake(c){if(!nearView(c))return;if(cGen[c]!==uGen)saveChunk(c);cT[c]=10;cUsed[c]=1}
 /* @@ 12-rigid.js */
 /* ================= Rigid-body physics (optional "Real physics" mode) =================
    Connected blocks of non-loose solids are treated as rigid bodies. A body that is not
@@ -2934,6 +2935,12 @@ function fxDust(x,y,n,color,sp){for(let k=0;k<n;k++){const a=rnd()*6.283,v=rnd()
 const AL=new Int16Array(CW);let awakeN=0;
 /* view rectangle in chunks (set by the camera): gas, plants and ore only stay busy near it */
 let nvX0=0,nvY0=0,nvX1=0,nvY1=0;
+/* the part of it that is kept running: all of the view, but no more than 40 x 24 chunks when zoomed far out */
+let svX0=0,svY0=0,svX1=0,svY1=0;
+/* when much is awake, chunks outside the view take turns, so the picture keeps its frame rate. Zoomed far out all of them do: cells are too small to see it */
+let lod=0,lodAll=false;
+const rests=(cx,cy)=>lod!==0&&((cx+cy*3+frame)&lod)!==0&&(lodAll||cx<nvX0||cx>nvX1||cy<nvY0||cy>nvY1)&&!(cBusy[(cy<<CWB)+cx]&2)&&!cVeh[(cy<<CWB)+cx];
+const nearView=c=>{const cx=c&(CW-1),cy=c>>CWB;return cx>=svX0&&cx<=svX1&&cy>=svY0&&cy<=svY1};
 /* Small functions on purpose: when the browser has to rethink how it runs one, only a row or a chunk is slow for a moment, not the whole world. */
 function rowStep(row,x0,ltr){let bz=0;for(let k=0;k<CS;k++){const x=x0+(ltr?k:CM-k),i=row+x,t=type[i];if(t===0)continue;bz|=mBusy[t]|(flags[i]&BURN);if(stamp[i]===fs)continue;updateCell(i,x,row>>WB,t)}return bz}
 function step(){
@@ -2941,15 +2948,17 @@ function step(){
   rigidStep();
   vehicleStep();
   boomBudget=24;
-  for(let cy=nvY0;cy<=nvY1;cy++)for(let cx=nvX0;cx<=nvX1;cx++){const c=cy*CW+cx;if(!cT[c]&&(cBusy[c]&1))cT[c]=2}
+  svX0=nvX0;svX1=nvX1;svY0=nvY0;svY1=nvY1;if(svX1-svX0>40){svX0=((nvX0+nvX1)>>1)-20;svX1=svX0+40}if(svY1-svY0>24){svY0=((nvY0+nvY1)>>1)-12;svY1=svY0+24}
+  lodAll=PX<1.2;lod=lodAll?(awakeN>200?7:awakeN>90?3:awakeN>40?1:0):awakeN>110?7:awakeN>50?3:0;
+  for(let cy=svY0;cy<=svY1;cy++)for(let cx=svX0;cx<=svX1;cx++){const c=cy*CW+cx;if(!cT[c]&&(cBusy[c]&1))cT[c]=2}
   const ltr=frame&1;awakeN=0;
   for(let cy=CH-1;cy>=0;cy--){const cr=cy<<CWB;let n=0;
-    for(let k=0;k<CW;k++){const cx=ltr?k:CW-1-k,c=cr+cx;if(cT[c]){if(cGen[c]!==uGen)saveChunk(c);cUsed[c]=1;AL[n++]=cx;cBusy[c]=0}}
-    if(!n)continue;awakeN+=n;
+    for(let k=0;k<CW;k++){const cx=ltr?k:CW-1-k,c=cr+cx;if(cT[c]){awakeN++;if(lod&&rests(cx,cy))continue;if(cGen[c]!==uGen)saveChunk(c);cUsed[c]=1;AL[n++]=cx;cBusy[c]=0}}
+    if(!n)continue;
     for(let y=(cy<<CB)+CM,y0=cy<<CB;y>=y0;y--){const row=y<<WB;
       for(let a=0;a<n;a++){const cx=AL[a],bz=rowStep(row,cx<<CB,ltr);if(bz)cBusy[cr+cx]|=bz}}
     for(let a=0;a<n;a++){const cx=AL[a],c=cr+cx,b=cBusy[c];if(cF[c])cF[c]--;
-      if((b&2)||((b&1)&&cx>=nvX0&&cx<=nvX1&&cy>=nvY0&&cy<=nvY1)){if(cT[c]<3)cT[c]=3}
+      if((b&2)||((b&1)&&cx>=svX0&&cx<=svX1&&cy>=svY0&&cy<=svY1)){if(cT[c]<3)cT[c]=3}
       else if(--cT[c]===0)cDirty[c]=1}
   }
   electricity();
@@ -3516,13 +3525,15 @@ function collectSprites(){
     fxQ(true,x,y,-vx*l,-vy*l,k===3?0.95:0.8,c[0],c[1],c[2],0.95);fxQ(true,x,y,0,0,k===3?3.4:2.6,c[0],c[1],c[2],0.35)}
 }
 const PRC=[[.75,1,.45],[.45,.85,1],[1,.55,.85],[1,.80,.42]]; // gamma, neutron, proton, bullet
-let upN=0;
+let upN=0,sendAt=0;const SEND_MS=3.5;
 function sendChunks(){
   let n=0;const t0=performance.now();upN=0;
   const one=c=>{colorChunk(c);for(let k=spH[c];k>=0;k=spX[k])cb[spI[k]]=spC[k];if(gl){gl.texSubImage2D(gl.TEXTURE_2D,0,(c&(CW-1))<<CB,(c>>CWB)<<CB,CS,CS,gl.RGBA,gl.UNSIGNED_BYTE,cbU8)}upN++};
-  for(let cy=nvY0;cy<=nvY1;cy++)for(let cx=nvX0;cx<=nvX1;cx++){const c=cy*CW+cx;if(cT[c]||cDirty[c]||spH[c]>=0||(pressView&&cP[c])){one(c);if((++n&15)===0&&performance.now()-t0>14)return}}
+  // the view, from where the last frame ran out of time: zoomed far out, a busy world takes a few frames to go round
+  const nw=nvX1-nvX0+1,m=nw*(nvY1-nvY0+1);if(sendAt>=m)sendAt=0;
+  for(let k=0;k<m;k++){const q=(sendAt+k)%m,c=(nvY0+((q/nw)|0))*CW+nvX0+q%nw;if(cT[c]||cDirty[c]||spH[c]>=0||(pressView&&cP[c])){one(c);if((++n&7)===0&&performance.now()-t0>(lodAll?2:SEND_MS)){sendAt=(q+1)%m;return}}}
   // spare time: colour the rest of the map, so travelling and the mini map are ready
-  for(let k=0;k<NC&&performance.now()-t0<3.5;k++){idleC=(idleC+1)%NC;if(cDirty[idleC])one(idleC)}
+  for(let k=0;k<NC&&performance.now()-t0<(lodAll?1.5:3);k++){idleC=(idleC+1)%NC;if(cDirty[idleC])one(idleC)}
 }
 let idleC=0;
 
@@ -8426,8 +8437,9 @@ function loop(now){
   if(!genShown){genShown=true;genUi(1);hook('ready')}
   const d=Math.min(50,dt);let did=0;
   camTick(d);applyBrush();autoFire();warTick(dt);
-  if(running){let k=d*HZ/1000*speed;const r=Math.round(k);if(r>0&&Math.abs(k-r)<0.16)k=r;simAcc=Math.min(simAcc+k,8);const t0=performance.now();
-    while(simAcc>=0.999){simAcc-=1;step();did++;if(performance.now()-t0>7){simAcc=0;break}}RA=Math.max(0,Math.min(1,simAcc))}else RA=1;
+  if(running){let k=d*HZ/1000*speed;const r=Math.round(k);if(r>0&&Math.abs(k-r)<0.16)k=r;simAcc=Math.min(simAcc+k,8);const t0=performance.now(),ms=Math.max(2,Math.min(7,7.4-cpuMs)); // what drawing leaves of a 120 Hz frame
+    
+    while(simAcc>=0.999){simAcc-=1;step();did++;if(performance.now()-t0>ms){simAcc=0;break}}RA=Math.max(0,Math.min(1,simAcc))}else RA=1;
   pilotFollow();uFollow();hook('frame',dt);
   fxTick(did);render();
   if(++statT%30===0){updStats();if(mouse.in&&!ctrlU)readout()}
