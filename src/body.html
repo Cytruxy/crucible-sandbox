@@ -4,6 +4,7 @@
     <h1 class="logo">Crucible</h1>
     <div class="chip-sel" id="selChip" tabindex="0" aria-label="Selected material"></div>
     <button class="btn" id="digBtn" data-tool="dig">Dig</button>
+    <button class="btn" id="exploreBtn" aria-pressed="false">Explore</button>
     <div class="srch"><input id="msearch" type="search" placeholder="Find anything  ( / )" aria-label="Find a material" autocomplete="off" spellcheck="false"></div>
     <span class="sp"></span>
     <div class="seg" id="modeSeg" role="group" aria-label="Mode"><button data-mode="sandbox" class="on">Sandbox</button><button data-mode="war">Warzone</button></div>
@@ -13,6 +14,7 @@
     <button class="btn" id="clear">Clear all</button>
     <span class="vsep"></span>
     <button class="btn" id="travBtn" aria-haspopup="true">Travel</button>
+    <button class="btn" id="wldBtn">Worlds</button>
     <button class="btn" id="setBtn" aria-haspopup="true">Settings</button>
   </div>
   <div class="r2">
@@ -53,9 +55,24 @@
     <div class="set"><span>Full screen</span><button class="btn sm" id="tFull">Switch</button></div>
   </section>
   <section>
+    <h3>Sound</h3>
+    <label class="set"><span>Sound <b id="sndSv">80%</b></span><input type="range" id="sndS" min="0" max="100" value="80" aria-label="Sound loudness"></label>
+    <label class="set"><span>Music <b id="sndMv">50%</b></span><input type="range" id="sndM" min="0" max="100" value="50" aria-label="Music loudness"></label>
+    <button class="set sw" id="tMute" role="switch"><span>Mute everything</span></button>
+  </section>
+  <section>
+    <h3>Day and weather</h3>
+    <button class="set sw on" id="tDay" role="switch" aria-checked="true"><span>Day and night</span></button>
+    <label class="set"><span>Time of day <b id="dayTv">09:36</b></span><input type="range" id="dayT" min="0" max="287" step="1" value="115" aria-label="Time of day"></label>
+    <label class="set"><span>Length of a day <b id="dayLv">15 min</b></span><input type="range" id="dayL" min="2" max="60" step="1" value="15" aria-label="Length of a day in minutes"></label>
+    <label class="set"><span>Weather</span><select class="txt" id="wxMode" aria-label="Weather"></select></label>
+    <button class="set sw on" id="tDis" role="switch" aria-checked="true"><span>Natural disasters in play mode</span></button>
+  </section>
+  <section>
     <h3>World</h3>
     <div class="set"><span>Size</span><div class="seg" id="worldSeg"></div></div>
     <div class="set"><label for="seedIn">Seed <b id="seedNow"></b></label><span class="two"><input class="txt" id="seedIn" type="text" inputmode="numeric" placeholder="Random" autocomplete="off" spellcheck="false" maxlength="24"><button class="btn sm" id="newWorld">New world</button></span></div>
+    <div class="set"><span>Keep this world</span><span class="two"><button class="btn sm" id="svNow">Save</button><button class="btn sm" id="svAs">Save as new</button><button class="btn sm" id="svAll">All</button></span></div>
   </section>
   <section>
     <h3>Keys</h3>
@@ -67,7 +84,15 @@
       <dt>G</dt><dd>Dig</dd><dt>R</dt><dd>Turn the arrow</dd>
       <dt>Space</dt><dd>Pause</dd><dt>Ctrl + Z</dt><dd>Undo</dd>
       <dt>H, B</dt><dd>Heat, pressure view</dd><dt>P</dt><dd>Real physics</dd>
-      <dt>/</dt><dd>Find anything</dd><dt>M</dt><dd>Hide the menu</dd>
+      <dt>N</dt><dd>Sound off or on</dd><dt>/</dt><dd>Find anything</dd><dt>M</dt><dd>Hide the menu</dd>
+    </dl>
+    <h3>Explore mode</h3>
+    <dl class="keys">
+      <dt>X</dt><dd>Start or leave</dd><dt>A D, Space</dt><dd>Walk, jump</dd>
+      <dt>Hold Space or W</dt><dd>Jetpack</dd><dt>Left, right button</dt><dd>Dig or use, place</dd>
+      <dt>1 to 9, wheel</dt><dd>Pick a slot</dd><dt>I</dt><dd>Inventory and crafting</dd>
+      <dt>E</dt><dd>Vehicles, trade</dd><dt>Shift + 2</dt><dd>Second player</dd>
+      <dt>Player 2</dt><dd>Arrows, . digs, / places, Enter</dd><dt>Gamepad</dt><dd>Works for either player</dd>
     </dl>
     <p class="hint">Element numbers are real where known. Timescales are sped up so you can watch them.</p>
   </section>

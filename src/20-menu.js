@@ -31,6 +31,11 @@ const TIPS={
   tGlow:'The glow around fire, hot metal, lamps and radiation.',
   tOver:'When on, drawing replaces what is already there instead of only filling empty space.',
   tFull:'Fills your whole screen with the game. Esc leaves full screen.',
+  tDay:'When off, the hour stands still. The slider below still sets it.',
+  dayT:'Sets the hour. Nights are dark, and more creatures come out.',
+  dayL:'How many real minutes one day and night take.',
+  wxMode:'Auto follows the land you are in: rain over forests, snow on the peaks, sandstorms in the desert.',
+  tDis:'Lets earthquakes, eruptions and meteor showers happen by themselves in Explore mode, with a warning first.',
   mtoggle:'Hides or shows the menu so the world gets the whole screen. M does the same.',
   brush:'Size of the brush. Shift with the mouse wheel and the [ and ] keys change it too.',
   zIn:'Zooms in. The mouse wheel zooms toward the pointer, and + does the same.',
@@ -38,6 +43,13 @@ const TIPS={
   zFit:'Shows the whole world. The 0 key does the same.',
   mini:'The whole world. The frame is what you are looking at. Click or drag here to move there.',
   newWorld:'Builds a fresh world. Type a seed to get the same world again, or leave it empty for a random one.',
+  wldBtn:'Your saved worlds: save, load, rename, or move them to another computer as a file.',
+  svNow:'Saves this world in your browser. It also saves itself every two minutes.',
+  svAs:'Saves this world under a new name and leaves the earlier save as it was.',
+  svAll:'Opens the list of saved worlds.',
+  sndS:'How loud the game is: digging, blasts, machines, weather and animals.',
+  sndM:'How loud the music is. It is made up as you play and follows the place, the hour and the weather.',
+  tMute:'Turns all sound and music off or on. N does the same.',
   ptClose:'Closes the periodic table. Esc does the same.',
   cadd:'Asks Claude for the real properties of the substance you named and adds it, saved in this browser.',
   cprev:'Builds a made-up material from the words you typed, without looking anything up.',
@@ -91,12 +103,12 @@ function tipFor(el){
   if(p==='delSeg')return['Repeater delay '+el.textContent,'How long a repeater waits before passing the pulse on. Bigger numbers wait longer.'];
   if(p==='placeSeg')return[el.textContent,PLACETIPS[el.dataset.k]];
   if(p==='qualSeg')return[el.textContent+' graphics',QTIPS[el.dataset.q]];
-  if(p==='worldSeg')return[el.textContent+' world',WORLDTIPS[el.dataset.w]+' Switching builds a new world.'];
+  if(p==='worldSeg')return[el.textContent+' world',WORLDTIPS[el.dataset.w]+' Each size keeps its own world.'];
   if(el.id==='tSafe')return['Seizure safe','Turns off explosion flashes, flickering sparks and blinking pulses, keeps burning and glowing colours steady, and dims the glow and light from fire. It stays on until you switch it off.'];
-  if(el.id&&TIPS[el.id])return[{tFull:'Full screen',clear:'Clear all',newWorld:'New world',brush:'Brush size',zIn:'Zoom in',zOut:'Zoom out',zFit:'Fit',mini:'Map',mtoggle:'Menu',ctext:'Describe a material'}[el.id]||el.textContent.trim(),TIPS[el.id]];
+  if(el.id&&TIPS[el.id])return[{svAll:'Saved worlds',sndS:'Sound',sndM:'Music',tFull:'Full screen',clear:'Clear all',newWorld:'New world',brush:'Brush size',zIn:'Zoom in',zOut:'Zoom out',zFit:'Fit',mini:'Map',mtoggle:'Menu',ctext:'Describe a material'}[el.id]||el.textContent.trim(),TIPS[el.id]];
   return null;
 }
-const TIPSEL='.mat[data-id],[data-phase],.el[data-z],[data-tool],[data-tab],[data-hl],[data-ex],[data-del],#speed>button,#dirSeg>button,#delSeg>button,#placeSeg>button,#qualSeg>button,#worldSeg>button,#zIn,#zOut,#zFit,#mini,#play,#stepb,#clear,#undo,#tPhys,#tSafe,#tHeat,#tPress,#tGlow,#tOver,#tFull,#mtoggle,#newWorld,#brush,#ptClose,#cadd,#cprev,#ctext';
+const TIPSEL='.mat[data-id],[data-phase],.el[data-z],[data-tool],[data-tab],[data-hl],[data-ex],[data-del],#speed>button,#dirSeg>button,#delSeg>button,#placeSeg>button,#qualSeg>button,#worldSeg>button,#zIn,#zOut,#zFit,#mini,#play,#stepb,#clear,#undo,#tPhys,#tSafe,#tHeat,#tPress,#tGlow,#tOver,#tFull,#mtoggle,#newWorld,#wldBtn,#svNow,#svAs,#svAll,#sndS,#sndM,#tMute,#brush,#ptClose,#cadd,#cprev,#ctext';
 let tipFor_=null,tipTimer=0;
 function placeTip(el){
   const r=el.getBoundingClientRect(),tw=tipEl.offsetWidth||260,th=tipEl.offsetHeight||60,vw=innerWidth,vh=innerHeight;
@@ -148,7 +160,7 @@ function clearAll(){wipeWorld();buildWalls()}
 $('clear').addEventListener('click',e=>{if(askTwice(e.currentTarget,'Click again to clear','This empties the whole world and cannot be undone.','Sure?'))clearAll()});
 /* ---- new world ---- */
 function seedOf(v){v=v.trim();if(!v)return undefined;if(/^\d+$/.test(v))return (+v%1e9)||1;let h=7;for(const c of v)h=(h*31+c.codePointAt(0))%999999937;return h||1}
-$('newWorld').addEventListener('click',e=>{if(!askTwice(e.currentTarget,'Click again to build it','A new world replaces the one you have now.','Sure?'))return;
+$('newWorld').addEventListener('click',e=>{if(!askTwice(e.currentTarget,'Click again to build it','A new world replaces the one you have now. That one stays in Worlds, under Autosaves.','Sure?'))return;
   const sd=seedOf($('seedIn').value);$('seedIn').value='';closeOther('');if(war.on)setMode('sandbox',sd);else newWorld(sd)});
 $('seedIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('newWorld').click()});
 
@@ -197,7 +209,7 @@ $('carSpd').addEventListener('input',e=>{carSpeed=+e.target.value;$('csv').textC
 const WORLDTIPS={classic:'A small world with a few biomes, about 0.6 million cells. For slower computers.',big:'Every biome in a tighter space, about 4.5 million cells.',planet:'The full world, about 17.8 million cells, 20 times the old map.'};
 $('worldSeg').innerHTML=[['classic','Classic'],['big','Big'],['planet','Planet 20×']].map(([k,l])=>`<button data-w="${k}"${k===WORLDSIZE?' class="on"':''}>${l}</button>`).join('');
 $('worldSeg').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b||b.dataset.w===WORLDSIZE)return;
-  if(!askTwice(b,'Click again to switch','The game loads again with a new world of this size, and the one you have now is gone.'))return;
+  if(!askTwice(b,'Click again to switch','The game loads again with a world of this size. The one you have now stays in Worlds, under Autosaves.'))return;
   try{localStorage.setItem('crucible.world2',b.dataset.w)}catch(err){}location.reload()});
 function showTipText(el,h,t){tipEl.innerHTML=`<b>${esc(h)}</b>${esc(t)}`;placeTip(el);tipEl.classList.add('show')}
 /* ---- the building screen: p runs from 0 to 1 ---- */

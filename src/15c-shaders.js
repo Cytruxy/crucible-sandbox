@@ -213,7 +213,7 @@ void main(){
           float crust=smoothstep(.05,.30,pl.x+(m-.5)*.30)*(.35+.65*smoothstep(0.,5.,ds));vec3 ht=mix(cL*vec3(1.02,.72,.42),vec3(1.12,.82,.40),smoothstep(.42,.75,m));
           vec3 cr=cL*vec3(.30,.10,.06)*(.6+1.0*m);q=mix(ht,cr,crust*.82);q+=vec3(1.,.55,.18)*smoothstep(1.2,.0,ds)*.32;q=mix(cL*Lm,q,smoothstep(.05,.35,lE));}
         else{
-          float t1=vn(w*vec2(.30,.46)+vec2(uTime*.55,uTime*.21)),t2=vn(w*vec2(.36,.52)-vec2(uTime*.42,-uTime*.30)+5.);float ca=pow(1.-abs(t1-t2),14.)*exp(-ds*.05);
+          float t1=vn(w*vec2(.30,.46)+vec2(uTime*.55,uTime*.21)),t2=vn(w*vec2(.36,.52)-vec2(uTime*.42,-uTime*.30)+5.);float ca=pow(1.-abs(t1-t2),14.)*exp(-ds*.13);
           vec2 rf=vec2(sin(w.y*.6+uTime*1.7),cos(w.x*.5+uTime*1.4))*.0028;vec3 back=texture(tBg,uv+rf).rgb*mix(vec3(1.),A*.75+L*.62,bg.a);
           float clr=ls==0?1.:ls==3?.6:.12;float deep=smoothstep(0.,18.,ds);q=mix(cL*Lm*(1.08-.30*deep*clr+.05*t1),back*(cL*1.25+.18),(.40-.38*deep)*clr);float sf=vn(vec2((w.x-w.y*uSunD.x/min(uSunD.y,-.3)*.9)*.055+uTime*.03,uTime*.11));q+=(cL+.10)*uSunC*L*smoothstep(.45,.95,sf)*.42*clr*smoothstep(0.,6.,ds);
           q+=(cL*.8+.12)*ca*(.34*S.r+.10*lum(L))*clr*lum(uSunC+.25);

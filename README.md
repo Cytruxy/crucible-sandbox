@@ -21,8 +21,53 @@ No install is needed. It works offline. With an internet connection it also load
 - **Custom materials:** describe a made-up material in your own words and the game builds it.
 - **Seizure safe mode:** turns off flashes and flicker. Find it in the top bar.
 - **A planet to dig up:** frozen peaks, pine forest, plains, ocean, jungle, mushroom vale, red canyon, desert and a volcano. Below them are caves, underground lakes, oil and gas pockets, crystal caverns, magma and veins of real elements. Every world comes from a seed you can share.
-- **UHD picture:** drawn at up to 4K with WebGL2: smooth outlines, light that reaches into caves, glowing lava and moving water.
+- **Islands in the sky** above most lands, and villages that grow on their own.
+- **The picture:** drawn on the graphics card with day and night, sun shafts, real flames and smoke, water that mirrors the sky, and its own surface for rock, wood, ice, metal, leaves and grass. The **1440p** setting aims for 120 frames a second and lowers the sharpness a little only when a graphics card needs it. **Fast**, **Native** and **UHD 4K** are in Settings.
+- **Sound and music:** all made by the game as you play. Volume is in Settings, **N** mutes.
+- **Saved worlds:** open **Worlds** to save, load, rename, or move a world to another computer as a file. The game also saves itself every two minutes.
 - **World sizes:** Classic, Big or Planet, with a mini map and a Travel menu.
+
+## Explore mode
+
+Press **X** or **Explore** to play as a miner. Dig, collect, craft, build, and follow the goals in the corner (**J** shows them all).
+
+| Action | How |
+|---|---|
+| Walk, jump | A and D, Space |
+| Jetpack | Hold Space or W in the air |
+| Dig, use | Left button |
+| Place | Right button |
+| Pick a slot | 1 to 9, or the wheel (Ctrl + wheel zooms) |
+| Inventory and crafting | I |
+| Get in or out, trade | E |
+| Second player | Shift + 2, or a gamepad |
+| Leave | X or Esc |
+
+**Crafting:** start with a Workbench, then a Furnace. Better pickaxes dig faster and break harder rock: wood, copper, iron, steel, diamond.
+
+**Second player:** arrow keys move, `.` digs, `/` places, Enter gets in a vehicle, `;` and `'` change the slot. Gamepad: left stick moves, right stick aims, A jumps, the triggers dig and place, X gets in.
+
+## Vehicles
+
+Craft them in Explore mode, or place them from the **Machines** tab and click one to drive it.
+
+- **Submarine:** WASD, mouse fires torpedoes, F sonar.
+- **Mole machine:** hold the mouse to drill toward the pointer, or WASD.
+- **Helicopter:** WASD, mouse minigun, F rockets.
+- **Plane:** A and D throttle, W and S pitch, mouse guns, F bombs.
+- **Mine cart:** A and D push, S brakes, F tips it out. Lay **Rail** by hand, or place a **Ready-made ride**.
+
+## Weather, disasters and living things
+
+- Day turns to night, and each land has its own weather: rain, snow, sandstorms, fog, thunderstorms. Change it under **Day and weather** in Settings.
+- **Earthquakes, eruptions and meteor showers** are in the Tools tab. In Explore mode they can also come by themselves, with a warning first.
+- Animals above ground, creatures in the caves, fish and whales in the sea. Villagers gather, build and trade.
+- **Five kaiju**, each with its own powers and a weak spot. Place them from the Weapons tab, or meet them on dark nights in Explore mode.
+
+## Pipes and power
+
+- **Pipes** carry any liquid or gas. Add a pump, valves, a storage tank and an outlet. The **oil well** tool drills down to the nearest pocket.
+- **Power grid:** solar panels, wind turbines, steam turbines and **reactors** feed battery banks, lamps, motors and the older machines through power cable. Pull the control rods too far without cooling and the reactor melts down. The **meter** tool shows a network's numbers, and the **power station** tool places a small working plant.
 
 ## Building a car
 
@@ -51,6 +96,7 @@ Pick **Launcher** in the Tools tab, press where the shot starts and drag toward 
 | Heat view | H |
 | Pressure view | B |
 | Hide the top bar | M |
+| Sound off or on | N |
 | Turn repeaters, gates and engines | R |
 
 ## Note
@@ -72,9 +118,9 @@ Find these in the **Weapons** tab.
 - **Mech:** a walking robot with a minigun arm, rocket pod and jump jets that hunts kaijus. Click one to pilot it: **A / D** walk, **W** jets, aim with the mouse and hold to shoot, **F** fires rockets.
 - **Kaiju:** a giant original monster that smashes through everything but walls, stomps and breathes fire. The brush size sets how big it is. Click it to control it: **A / D** stomp, hold the mouse to breathe fire.
 
-Tanks no longer leave pieces hanging in mid-air when parts are shot off, and a damaged gun no longer fires into its own wreckage.
-
 ## Changing the game
 The game is one file, `index.html`, built from small modules in `src/`. Edit those, then run `python3 build.py`. `python3 tests/smoke.py` opens the result in headless Chrome and checks that nothing broke.
+
+`docs/SYSTEMS.md` explains how to add a unit, a tool, a machine or an item.
 
 How it stays fast: the world is split into 64 x 64 chunks and only chunks where something is happening are simulated. **Any code that writes to a cell must call `wake(i)` first.** That also lets undo keep a copy of only what changed.

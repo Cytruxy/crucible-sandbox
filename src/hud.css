@@ -16,3 +16,4 @@
 .panel h2{margin:0;font-size:15px;font-weight:600}
 #panelBody{padding:14px;overflow:auto;flex:1;scrollbar-width:thin}
 @media(prefers-reduced-motion:reduce){.toast{animation:none}}
+@media (max-width:1330px){body.play .zoombox{display:none}}

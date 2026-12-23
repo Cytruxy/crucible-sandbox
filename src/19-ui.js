@@ -54,7 +54,7 @@ function refreshSel(){
   document.querySelectorAll('.mat[data-id],.el[data-z]').forEach(b=>{const on=sel.kind==='mat'&&(b.dataset.id?+b.dataset.id===sel.id:M[sel.id].el&&M[sel.id].el.z===+b.dataset.z);b.classList.toggle('on',on)});
   const card=$('selCard');
   if(sel.kind==='tool'){const n=TOOLS.find(t=>t[0]===sel.tool)[1];card.innerHTML=`<div class="sw" style="background:var(--raised);color:var(--text)">${n[0]}</div><div><h2>${n}</h2><div class="meta">Tool</div></div><p class="notes">${TOOLINFO[sel.tool]}</p>`;
-    $('dirCard').hidden=sel.tool!=='mech'&&sel.tool!=='kaiju'&&sel.tool!=='car'&&sel.tool!=='sport'&&sel.tool!=='tank'&&sel.tool!=='tank2'&&sel.tool!=='aircannon';$('placeCard').hidden=true;$('projCard').hidden=sel.tool!=='launch'&&sel.tool!=='sentry';updChip();return}
+    $('dirCard').hidden=!/^(mech|kaiju|car|sport|tank2?|aircannon|sub|mole|heli|plane|railset)$/.test(sel.tool||'');$('placeCard').hidden=true;$('projCard').hidden=sel.tool!=='launch'&&sel.tool!=='sentry';updChip();return}
   const o=M[sel.id],e=o.el;
   const meta=[stateName(sel.id)];
   if(e){meta.unshift(`#${e.z} ${CATS[e.cat][0].toLowerCase()}`)}

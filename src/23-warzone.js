@@ -120,7 +120,7 @@ function warUpd(){if(!warEl||!war.on)return;
 function setMode(m,seed){askOff();document.body.classList.toggle('war',m==='war');pilot.id=0;document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
   if(m==='war'){startWarzone();selectTool('launch');setProj(war.kind[war.turn])}else{war.on=false;warHud(false);Object.assign(VB,{x0:0,y0:0,x1:W,y1:H});newWorld(seed||(arguments.length>1?undefined:worldSeed))}}
 document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{const m=b.dataset.mode;if((m==='war')===war.on)return;
-  if(askTwice(b,'Click again to switch',m==='war'?'The battlefield replaces your world. The same world is built again when you come back, without your changes.':'The battle ends and your world is built again, without your changes.'))setMode(m)}));
+  if(askTwice(b,'Click again to switch',m==='war'?'The battlefield takes the place of your world. Your world comes back as you left it when you return.':'The battle ends and your world comes back as you left it.'))setMode(m)}));
 document.addEventListener('keydown',e=>{if(!war.on||pilotOn()||(e.target.matches&&e.target.matches('input,textarea,select'))||e.ctrlKey||e.metaKey)return;const k=e.key;
   if(k==='a'||k==='A'||k==='ArrowLeft'){war.keys.l=true;e.preventDefault();e.stopImmediatePropagation()}
   else if(k==='d'||k==='D'||k==='ArrowRight'){war.keys.r=true;e.preventDefault();e.stopImmediatePropagation()}

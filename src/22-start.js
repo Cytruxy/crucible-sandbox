@@ -75,7 +75,7 @@ function*generate(seed){
       const L=Math.max(sf[cx-w],sf[cx+w])+2;if(Math.abs(sf[cx-w]-sf[cx+w])>14||ponds.some(p=>Math.abs(p[0]-cx)<p[2]+w+50))continue;for(let x=cx-w+1;x<cx+w;x++){const u=(x-cx)/w;sf[x]=Math.max(Math.min(sf[x],L-1),L-3+Math.round((1-u*u)*(12+w*0.35)))}for(let k=0;k<34;k++){const f=sm(1-k/34);for(const x of [cx-w-k,cx+w+k])if(x>0&&x<W)sf[x]=Math.round(sf[x]*(1-f)+(L-2)*f)}ponds.push([cx,L,w])}}
   // volcano crater and the wide flat rim around it
   let vol=null;if(B_VOL>=0){const c=(edge[B_VOL]+edge[B_VOL+1])>>1,cr=Math.min(46,bw*0.08)|0;const rim=Math.min(sf[c-cr],sf[c+cr])-3;
-    for(let k=0;k<cr*2.2;k++)for(const x of [c-k,c+k]){const u=k/cr;sf[x]=u<0.74?Math.round(rim+(1-(u/0.74)*(u/0.74))*cr*0.9):u<=1?rim-4+Math.round(Math.abs(u-0.87)*14):Math.min(sf[x],Math.round(rim-2+(k-cr)*0.95))}
+    for(let k=0;k<cr*9;k++)for(const x of [c-k,c+k]){if(x<2||x>W-3)continue;const u=k/cr;sf[x]=u<0.74?Math.round(rim+(1-(u/0.74)*(u/0.74))*cr*0.9):u<=1?rim-4+Math.round(Math.abs(u-0.87)*14):Math.min(sf[x],Math.round(rim-2+(k-cr)*0.95-Math.max(0,k-cr*2)*0.12+(n1(x/19,43)-0.5)*Math.min(18,(k-cr)*0.3)+(n1(x/6,44)-0.5)*Math.min(5,(k-cr)*0.1)))}
     vol={c,cr,rim}}
   // a level place to start
   const spB=B_PL>=0?B_PL:0,spx=(edge[spB]+edge[spB+1])>>1;{const y=sf[spx];for(let k=-70;k<=70;k++){const f=sm(clamp(1.6-Math.abs(k)/44,0,1));sf[spx+k]=Math.round(sf[spx+k]*(1-f)+y*f)}}

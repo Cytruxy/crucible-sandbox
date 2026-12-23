@@ -64,7 +64,7 @@ function moveGas(i,x,y,t){
   if(mLife[t]>0&&--life[i]<=0){type[i]=0;flags[i]=0;return}
   if(mGlowCol[t]&&life[i]>0)life[i]--;
   if(vx[i]!==0||vy[i]!==0)if(ballistic(i,x,y,t))return;
-  if(y<4||(y<surfY[x]-12&&rnd()<0.0025&&type[i-1]===0&&type[i+1]===0&&type[i-W]===0)){type[i]=0;flags[i]=0;return} // stray gas thins out in the open sky
+  if(y<4||(y<surfY[x]-12&&y<colY[x]-4&&rnd()<0.0025&&type[i-1]===0&&type[i+1]===0&&type[i-W]===0)){type[i]=0;flags[i]=0;return} // stray gas thins out in the open sky
   const T=temp[i];const ed=mDen[t]*295/(T+273);
   let b=(0.0012-ed)/0.0012;if(b>1)b=1;if(b<-1.5)b=-1.5;
   const pUp=0.5+b*0.42;

@@ -13,7 +13,7 @@ Modules are joined in file-name order inside one strict block, so a `const` from
 - Interface follows Carbon: black surfaces, #2e2e2e lines, #ededed text, #8a8a8a secondary text, 4 px corners, 200 ms ease. Put CSS in your own `src/name.css`.
 - Everything is original: own names, shapes, colours, sounds and tunes.
 
-**Units** (`src/10-units.js`): `defUnit('kind',{name,team,hp,h,box(u),make(u,opts),step(u),draw(g,u),seat,tool,die(u,by),boom,debris,range,armor,help})`, then `addUnit('kind',x,y,opts)`. Feet are at `u.y`. `uGround(u,halfWidth)` handles gravity and slopes, `uHurt(u,damage,by)`, `uTarget(u)`, `uFoe(a,b)`, `uShoot(u,x,y,angle,projectile)`. A held unit has `u.ctl` and `u.in`.
+**Units** (`src/10-units.js`): `defUnit('kind',{name,team,hp,h,box(u),make(u,opts),step(u),draw(g,u),seat,tool,die(u,by),boom,debris,range,armor,help})`, then `addUnit('kind',x,y,opts)`. Feet are at `u.y`. `uGround(u,halfWidth)` handles gravity and slopes, `uHurt(u,damage,by)`, `uTarget(u)`, `uFoe(a,b)`, `uShoot(u,x,y,angle,projectile)`. A held unit has `u.ctl` and `u.in`. `info(u)` and `warn(u)` return the text for the instrument line above a driven unit.
 
 **Tools**: push `['id','Name']` to `TOOLS` and text to `TOOLINFO` (files after 18), or give a unit `tool:true`. `TOOLFN.id=(x,y,first)=>{}` handles clicks. `addTo('mach','@id','Material name')` puts it in a menu group.
 

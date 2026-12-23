@@ -1,0 +1,51 @@
+
+/* ---- saved worlds (18e-save.js) ---- */
+.sv-top{display:flex;flex-wrap:wrap;gap:6px}
+.sv-note{margin:10px 0 14px;color:var(--muted);font-size:12.5px;line-height:1.5}
+.sv-none{margin:0 0 14px;padding:22px 0;border:1px dashed var(--border);border-radius:4px;text-align:center;color:var(--muted);font-size:13px}
+.sv-h{margin:16px 0 8px;font-size:12.5px;font-weight:500;color:var(--muted)}
+.sv-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.sv-row{display:grid;grid-template-columns:104px 1fr;gap:10px 12px;padding:10px;border:1px solid var(--border);border-radius:4px;background:var(--bg)}
+.sv-row.on{border-color:#6a6a6a}
+.sv-row img,.sv-row>i{width:104px;height:39px;border-radius:2px;background:var(--raised);object-fit:cover;align-self:center}
+.sv-t{display:grid;gap:1px;align-content:center;font-size:12px;line-height:1.45;color:var(--muted)}
+.sv-t b{font-size:13.5px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv-t .txt{height:26px;width:100%;font-size:13px}
+.sv-b{grid-column:1/-1;display:flex;gap:6px}
+
+/* ---- goals (18f-missions.js) ---- */
+.gl{width:252px;padding:9px 10px 10px 12px;border:1px solid var(--border);border-radius:4px;background:color-mix(in srgb,var(--surface) 92%,transparent);animation:glin .2s cubic-bezier(.2,0,0,1)}
+.gl[hidden],.gl [hidden]{display:none}
+.gl-h{display:flex;align-items:center;gap:6px}
+.gl-h button{border:0;background:none;padding:0;color:var(--text);border-radius:2px;transition:color .12s cubic-bezier(.2,0,0,1)}
+.gl-t{flex:1;text-align:left;font-size:13.5px;line-height:1.35}
+.gl-t b{font-weight:600}
+.gl-t:hover b{text-decoration:underline;text-underline-offset:3px}
+.gl-m{width:24px;height:24px;color:var(--muted)!important;font-size:16px;line-height:1}
+.gl-m:hover{color:var(--text)!important}
+.gl p{margin:3px 0 0;color:var(--muted);font-size:12.5px;line-height:1.45}
+.gl-b{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:11.5px;line-height:1;color:var(--muted);font-variant-numeric:tabular-nums}
+.gl-b i{flex:1;height:4px;border-radius:2px;background:#333;overflow:hidden}
+.gl-b u{display:block;height:100%;background:var(--text);transform:scaleX(0);transform-origin:0 50%;transition:transform .2s cubic-bezier(.2,0,0,1)}
+.gl-sum{display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:13px;color:var(--muted)}
+.gl-sum .set{width:auto;color:var(--text);font-size:13px}
+.gl-l{list-style:none;margin:0;padding:0;border-top:1px solid var(--border)}
+.gl-l li{display:grid;grid-template-columns:14px 1fr auto;gap:12px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--border)}
+.gl-l b{display:block;font-size:13.5px;font-weight:600}
+.gl-l li div>span,.gl-l small{display:block;color:var(--muted);font-size:12.5px;line-height:1.45}
+.gl-l small{font-size:12px}
+.gl-l .gl-b{margin:6px 0 4px}.gl-l .gl-b>span{display:inline;font-size:11.5px}
+.gl-c{align-self:start;margin-top:4px;width:12px;height:12px;border:1px solid #6a6a6a;border-radius:2px}
+.gl-l .now .gl-c{border-color:var(--text);box-shadow:inset 0 0 0 2px var(--surface),inset 0 0 0 6px var(--text)}
+.gl-l .done .gl-c{border-color:#6a6a6a;background:#6a6a6a}
+.gl-l .done b{color:var(--muted);font-weight:500}
+@keyframes glin{from{opacity:0;transform:translateY(-6px)}}
+@media(max-width:1180px){body.play .hud-tl{top:calc(var(--barh) + 88px)}}
+@media(max-width:700px){.gl{width:200px}}
+@media(prefers-reduced-motion:reduce){.gl{animation:none}.gl-b u{transition:none}}
+
+/* the bar has more buttons now: the wide things give way before anything runs under Hide */
+@media(min-width:1241px) and (max-width:1400px){.r1 .chip-sel{width:148px}.r1 .srch input{width:150px}}
+@media(min-width:761px) and (max-width:1240px){.r1{gap:6px}.r1 .btn{padding:0 9px}.r1 .chip-sel{width:120px}.r1 .srch input{width:100px}.r1 .vsep{display:none}}
+@media(min-width:761px) and (max-width:1060px){.logo{display:none}.r1 .chip-sel{width:32px;padding:0 4px}.r1 .chip-sel div{display:none}.r1 .seg button{padding:0 7px}}
+@media(min-width:761px) and (max-width:920px){#wldBtn,#clear{display:none}.r1 .btn{padding:0 7px}.r1 .srch input{width:84px}}
