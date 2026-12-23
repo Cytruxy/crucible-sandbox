@@ -91,7 +91,7 @@ const SK={a:'#2a3152',b:'#1b2038',m:'#46598f',m2:'#5f78b8',v:'#9fe2ff',g:'#e9c36
 function skBolt(u,x,y,a,L,pw){const d=bsRay(x,y,a,L),X=x+Math.cos(a)*d,Y=y+Math.sin(a)*d,i=Math.round(lfCl(Y,1,H-2))*W+Math.round(lfCl(X,1,W-2));u.bolts.push({x0:x,y0:y,x1:X,y1:Y,t:22,s:rnd()*99});sparkFrom(-1,i);wake(i);temp[i]=Math.max(temp[i],1600);bsHit(u,X,Y,9,pw,0,-0.7);if(d<L)explode(Math.round(X),Math.round(Y),2.4,false);fxSparks(X,Y,18,SK.v,1.3);sfx('thunder',X,Y,0.9);bsShake({x:X,y:Y},1.6)}
 defUnit('stormwing',{name:'Skarvane',team:1,tool:true,range:700,h:26,arrive:360,noBar:true,box:u=>[u.x-26,u.x+26,u.y-14,u.y+14],die:bsDie,
   help:'A and D, W and S fly. Hold the mouse for lightning, F for a gust, right-click for ball lightning.',
-  make:bsMake(16000,(u,o)=>{u.tl=lfPts(14,u.x,u.y,-5,0);u.nk=0;u.fl=0;u.bolts=[];u.stun=0;u.ch=0;u.gust=0;u.hx=0;u.md='hover';u.mt=0;bpAdd(u,7,7,2.4);if(o.arrive){u.y-=360;u.vy=1}}),
+  make:bsMake(45000,(u,o)=>{u.tl=lfPts(14,u.x,u.y,-5,0);u.nk=0;u.fl=0;u.bolts=[];u.stun=0;u.ch=0;u.gust=0;u.hx=0;u.md='hover';u.mt=0;bpAdd(u,7,7,2.4);if(o.arrive){u.y-=360;u.vy=1}}),
   rage(u){u.c2=20},
   step(u){const ar=bsTick(u),ctl=!!u.ctl,k=u.in;let ax=0,ay=0,fire=false,gust=false,orb=false,tx=0,ty=0;for(let q=u.bolts.length-1;q>=0;q--)if(--u.bolts[q].t<=0)u.bolts.splice(q,1);
     if(!ctl&&u.pain>620&&u.stun<=0&&!ar){u.stun=u.ph===2?170:250;u.pain=0;u.ch=0;bsRoar(u,2)}
@@ -153,7 +153,7 @@ LFS.berg={g:0.045,r:11,d:44,cold:-90,c:'#a9dcf2',c2:'#eefaff',s:4.6,boom:3};
 const BK={a:'#8fc4de',b:'#4f86ab',c:'#dff4ff',d:'#2a5272',k:'#7df3ff'};
 defUnit('glacier',{name:'Boreath',team:1,tool:true,range:600,h:100,arrive:420,noBar:true,box:u=>[u.x-24,u.x+24,u.y-96,u.y+1],die:bsDie,
   help:'A and D walk. Hold the mouse to breathe frost, F slams the ground, right-click throws an ice boulder.',
-  make:bsMake(20000,(u,o)=>{u.brt=0;u.sl=0;u.th=0;u.spk=[];u.up=o.arrive?0:1;u.st=0;bpAdd(u,8,8,2.6)}),
+  make:bsMake(56000,(u,o)=>{u.brt=0;u.sl=0;u.th=0;u.spk=[];u.up=o.arrive?0:1;u.st=0;bpAdd(u,8,8,2.6)}),
   rage(u){for(let k=0;k<70;k++){const x=Math.round(u.x+u.dir*8+(rnd()-0.5)*26),y=Math.round(u.y-56+(rnd()-0.5)*34),i=y*W+x;if(x>2&&x<W-2&&y>2&&!type[i]){setCell(i,ICE,-20);flags[i]|=LOOSE;vx[i]=(rnd()-0.4)*4*u.dir;vy[i]=-rnd()*2.6}}fxSparks(u.x,u.y-56,40,BK.k,1.6)},
   step(u){const ar=bsTick(u),ctl=!!u.ctl,k=u.in,mx=u.x+u.dir*32,my=u.y-66;let want=0,br=false,slam=false,thr=false,tx=mx+u.dir*60,ty=u.y-20;
     if(ar){u.up=lfE(1-u.arr/400);uGround(u,14);for(let q=0;q<2;q++){const a=rnd()*lfTAU,r=60+rnd()*70,x=u.x+Math.cos(a)*r,y=u.y-50*u.up-Math.abs(Math.sin(a))*r;fxP(x,y,-(x-u.x)*0.014,(u.y-60*u.up-y)*0.014,66,0.7+rnd(),'#dff4ff',{a:0.8,streak:2})}if((frame&1)===0){const x=Math.round(u.x+(rnd()-0.5)*70);const y=lfOpenTop(x);if(y>0)setCell(y*W+x,SNOW,-15)}if(u.arr%60===0)bsShake(u,1.4);if(u.arr===1)bsRoar(u,4.5);return}
@@ -195,7 +195,7 @@ const TK={a:'#6b5540',b:'#33281f',c:'#a58a64',g:'#c6ff6a',in:'#7a2740'},TN=22,TS
 LFS.gob={g:0.05,r:7,d:26,c:'#8fbf3f',c2:'#dcff9a',s:2.3,heat:0};
 defUnit('undermaw',{name:'Thrumgrave',team:1,tool:true,range:600,h:20,arrive:330,armor:0.55,noBar:true,box:u=>[u.x-12,u.x+12,u.y-12,u.y+12],die:bsDie,
   help:'Steer with W, A, S and D. It moves freely inside the ground and leaps out of it. The mouse spits.',
-  make:bsMake(18000,(u,o)=>{u.p=lfPts(TN,u.x,u.y,0,TS);u.ex=new Array(TN).fill(0);u.a=-1.57;u.md='dig';u.mt=0;u.jw=0;u.inG=true;u.sx=u.x;u.sy=u.y;for(const k of TSAC){const p=bpAdd(u,7,7,3.4);if(p)p.k=k}if(o.arrive){u.y=Math.min(H-60,u.y+190);u.p=lfPts(TN,u.x,u.y,0,TS*0.5);u.cool=0}}),
+  make:bsMake(50000,(u,o)=>{u.p=lfPts(TN,u.x,u.y,0,TS);u.ex=new Array(TN).fill(0);u.a=-1.57;u.md='dig';u.mt=0;u.jw=0;u.inG=true;u.sx=u.x;u.sy=u.y;for(const k of TSAC){const p=bpAdd(u,7,7,3.4);if(p)p.k=k}if(o.arrive){u.y=Math.min(H-60,u.y+190);u.p=lfPts(TN,u.x,u.y,0,TS*0.5);u.cool=0}}),
   step(u){const ar=bsTick(u),ctl=!!u.ctl,k=u.in,xi=Math.round(lfCl(u.x,2,W-3)),yi=Math.round(lfCl(u.y,2,H-3)),t0=type[yi*W+xi],inG=u.y>H-14||(t0!==0&&mState[t0]!==GAS&&mState[t0]!==FIRE&&mState[t0]!==LIQUID)||(u.y>surfY[xi]+4&&umSolid(xi,yi)>4),p2=u.ph===2;let jw=0;
     if(!ctl&&((frame+u.uid)%24===0||lfGone(u.pr)))u.pr=bsTarget(u,1000);const p=u.pr;
     if(inG!==u.inG){if(!inG&&u.vy<0){bsBurst(u.x,u.y+3,15,Math.cos(u.a)*1.4,-3.6);bsRoar(u,5);bsHit(u,u.x,u.y,20,34,0,-2.4);fxDust(u.x,u.y,40,'#8d7355',1.4)}else if(inG){bsBurst(u.x,u.y,12,Math.cos(u.a)*2,-2.4);bsShake(u,4);bsHit(u,u.x,u.y,18,30,Math.sign(u.vx)*0.6,-1.4);fxDust(u.x,u.y,30,'#8d7355',1.1);sfx('slam',u.x,u.y,1);if(u.md==='fly'){u.md='dig';u.cool=ctl?0:p2?70:190}}u.inG=inG}
@@ -240,7 +240,7 @@ function drHeave(x,dir,pw){x=Math.round(x);const s=surfTop(x);if(x<3||x>W-4)retu
 const DBASE=[[-20,14],[-10,20],[0,22],[10,21],[19,15],[-26,6]];
 defUnit('drowner',{name:'Maelith',team:1,tool:true,range:500,h:30,arrive:400,noBar:true,armor:0.7,box:u=>[u.x-28,u.x+28,u.y-30,u.y+20],die:bsDie,
   help:'Needs deep water. A and D swim. The mouse slams an arm down there, F heaves up a wave, right-click spits a jet of water.',
-  make:bsMake(18000,(u,o)=>{u.arms=[];u.eye=0.3;u.wv=[];u.heave=0;u.at=60;u.jet=0;for(let k=0;k<6;k++){const p=bpAdd(u,9,9,0.5,'arm');if(p)p.k=k;u.arms.push({p:lfPts(DN,u.x+DBASE[k][0],u.y+DBASE[k][1],0,DS*0.6),x:u.x,y:u.y+60,st:'sway',t:0,hp:850,gx:0,gy:0})}const e=bpAdd(u,8,8,2.6,'eye');if(e)e.k=-1;if(o.arrive)u.y+=170}),
+  make:bsMake(50000,(u,o)=>{u.arms=[];u.eye=0.3;u.wv=[];u.heave=0;u.at=60;u.jet=0;for(let k=0;k<6;k++){const p=bpAdd(u,9,9,0.5,'arm');if(p)p.k=k;u.arms.push({p:lfPts(DN,u.x+DBASE[k][0],u.y+DBASE[k][1],0,DS*0.6),x:u.x,y:u.y+60,st:'sway',t:0,hp:850,gx:0,gy:0})}const e=bpAdd(u,8,8,2.6,'eye');if(e)e.k=-1;if(o.arrive)u.y+=170}),
   step(u){const ar=bsTick(u),ctl=!!u.ctl,k=u.in,p2=u.ph===2,wet=swIs(u.x,u.y+8)||swIs(u.x,u.y+24),sf=u.sf||surfTop(u.x);let want=0,slam=false,wave=false,jet=false,tx=u.x+u.dir*70,ty=u.y;if((frame&15)===0){let y=surfTop(u.x)-24;for(let q=0;q<60&&!swIs(u.x,y);q++)y++;u.sf=y}
     if(ctl){want=(k.r?1:0)-(k.l?1:0);if(want)u.dir=want;tx=k.ax;ty=k.ay;slam=k.fire;wave=k.f;jet=k.alt}
     else if(!ar){if((frame+u.uid)%30===0||lfGone(u.pr))u.pr=bsTarget(u,900);const p=u.pr;if(p){tx=p.x;ty=lfPy(p);const dx=tx-u.x,d=Math.hypot(dx,ty-u.y);if(Math.abs(dx)>12)u.dir=dx>0?1:-1;want=Math.abs(dx)>74?u.dir:Math.abs(dx)<34?-u.dir*0.5:0;slam=d<142;if(u.c2<=0&&d<330){if(p2&&rnd()<0.5)jet=true;else wave=true}}else want=Math.sin(frame*0.0016+u.uid)*0.6}

@@ -171,7 +171,7 @@ function addUnit(kind,cx,cy,opts){const K=UK[kind];if(!K||units.length>=(K.team=
   u.in=makeIn();u.ctl=false;u.ox=u.x;u.oy=u.y;if(K.make){u.hp=u.max=K.hp||100;K.make(u,opts||{})}
   else if(kind==='sentry'){u.k=projKind;u.ang=u.dir>0?0:Math.PI;u.want=u.ang;u.hp=u.max=260}
   else if(kind==='mech'){u.hp=u.max=700;u.ang=u.dir>0?0:Math.PI;u.jet=0;u.fuel=100;u.rcool=60;u.burst=0}
-  else{u.s=Math.max(1.2,Math.min(3,1.6+(brush-4)/10));u.hp=u.max=5000*u.s*u.s;u.breath=0;u.bcool=120;u.ba=0}
+  else{u.s=Math.max(1.2,Math.min(3,1.6+(brush-4)/10));u.hp=u.max=12500*u.s*u.s;u.breath=0;u.bcool=120;u.ba=0}
   units.push(u);uTeamOf.set(u.uid,uTeam(u));return u}
 /* ---- drawing (pixel art in cells, through put) ---- */
 function uPx(u,dx,dy,c,g){const x=Math.round(u.x+dx*u.dir),y=Math.round(u.y-dy);uPxW(u,x,y,c,g)}

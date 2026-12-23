@@ -239,7 +239,9 @@ function drawSprites(){
   hook('back',sg);
   for(const n of npcs)if(n.x>CX0-20&&n.x<CX0+viewW()+20&&n.y>CY0-20&&n.y<CY0+viewH()+40)drawWalker(sg,n);
   for(const u of units){const K=UK[u.kind];if(!K.draw||u.riding)continue;const b=uBox(u);if(b[1]<CX0-20||b[0]>CX0+viewW()+20||b[3]<CY0-20||b[2]>CY0+viewH()+20)continue;
-    sg.save();sg.translate((u.ox-u.x)*(1-RA),(u.oy-u.y)*(1-RA));if(u.hit>2)sg.filter='brightness(1.5)';try{K.draw(sg,u)}catch(e){if(!K.err){K.err=1;console.error(u.kind,e)}}sg.restore()}
+    sg.save();sg.translate((u.ox-u.x)*(1-RA),(u.oy-u.y)*(1-RA));try{K.draw(sg,u)}catch(e){if(!K.err){K.err=1;console.error(u.kind,e)}}
+    // a hit flashes white. (A canvas filter would do the same, but costs a whole frame.)
+    if(u.hit>2){sg.globalCompositeOperation='source-atop';sg.globalAlpha=safeMode?0.12:0.30;sg.fillStyle='#fff';sg.fillRect(b[0]-4,b[2]-4,b[1]-b[0]+8,b[3]-b[2]+8)}sg.restore()}
   hook('draw',sg);
 }
 /* additive or plain batch of light effects into the bound target */
