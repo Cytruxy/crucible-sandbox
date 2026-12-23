@@ -142,7 +142,9 @@ function colorChunk(c){
   // coarse light grid
   for(let r=0;r<LC;r++){let j=((y0>>2)+r)*LW+(x0>>2);for(let k=0;k<LC;k++,j++){const l=r*LC+k;lOcc[j]=Math.min(255,ocN[l]);const e=j*3;if(emi){const m=v=>v>255?255:v;lEm[e]=m(emR[l]*14);lEm[e+1]=m(emG[l]*14);lEm[e+2]=m(emB[l]*14)}else{lEm[e]=lEm[e+1]=lEm[e+2]=0}}}
   // mini map: one sample per 8 x 8 cells
-  for(let r=0;r<8;r++)for(let k=0;k<8;k++){const p=cb[((r*8+4)<<CB)+k*8+4],x=x0+k*8,y=y0+r*8,kd=(p>>>29);mmB[r*8+k]=kd===0||kd===5?(y<surfY[x]?0xff4a3a2c:0xff120e0c):0xff000000|(p&0xffffff)}
+  for(let r=0;r<8;r++)for(let k=0;k<8;k++){const x=x0+k*8,y=y0+r*8;let R=0,G=0,B=0;
+    for(let q=0;q<4;q++){const p=cb[((r*8+2+(q>>1)*4)<<CB)+k*8+2+(q&1)*4],kd=p>>>29,v=kd===0||kd===5?(y<surfY[x]?0xff6a5038:0xff17120f):p;R+=v&255;G+=(v>>>8)&255;B+=(v>>>16)&255}
+    mmB[r*8+k]=0xff000000|((B>>2)<<16)|((G>>2)<<8)|(R>>2)}
   mmx.putImageData(mmI,x0>>3,y0>>3);
   cDirty[c]=0;return any;
 }
@@ -270,9 +272,9 @@ function renderGL(){
   if(surfDirty){surfDirty=false;gl.bindTexture(gl.TEXTURE_2D,TX.surf);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W,1,gl.RED,gl.FLOAT,Float32Array.from(surfY))}
   const cx=VX+viewW()/2,cy=VY+viewH()/2,b=bgBlend(cx);skyTick(b,(cy-620)*.00042);
   if((rc&1)||camGo){solveLight();gl.bindTexture(gl.TEXTURE_2D,TX.light);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,lWn,lHn,gl.RGBA,gl.UNSIGNED_BYTE,lBuf);gl.bindTexture(gl.TEXTURE_2D,TX.sun);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,lWn,lHn,gl.RG,gl.UNSIGNED_BYTE,sBuf)}
-  const bs=quality==='fast'?0.5:Math.min(1,(quality==='uhd'?2560:1600)/w),bw=Math.max(2,Math.round(w*bs)),bh=Math.max(2,Math.round(h*bs));
+  const bs=quality==='fast'?0.5:Math.min(1,(quality==='uhd'?3200:2560)/w),bw=Math.max(2,Math.round(w*bs)),bh=Math.max(2,Math.round(h*bs));
   if(!hv){const T=target('bg',bw,bh),u=draw(P.bg,T.f,bw,bh);gl.uniform2f(u.uCam,CX0,CY0);gl.uniform2f(u.uRes,bw,bh);gl.uniform2f(u.uMid2,cx,cy);gl.uniform1f(u.uPx,PX*bw/CSSW);gl.uniform1f(u.uTime,t);
-    gl.uniform3fv(u.uSkyT,SKY.top);gl.uniform3fv(u.uSkyL,SKY.low);gl.uniform3fv(u.uHaze,SKY.haze);gl.uniform3fv(u.uDisc,SKY.disc);gl.uniform3fv(u.uLand,SKY.land);gl.uniform2fv(u.uSunP,SKY.sunP);gl.uniform2fv(u.uMoonP,SKY.moonP);gl.uniform1f(u.uCloud,SKY.cloud);gl.uniform1f(u.uStar,SKY.star);gl.uniform1f(u.uWind,WX.wind);gl.uniform1f(u.uTreeK,b.kind);gl.uniform1f(u.uSea,b.sea);gl.uniform3fv(u.uFar,b.far);gl.uniform3fv(u.uMid,b.mid);gl.uniform3fv(u.uNear,b.near);gl.uniform3fv(u.uCave,b.cave);gl.uniform4fv(u.uHill,b.hill);gl.uniform1f(u.uTree,b.tree);bindT(u.tSurf,0,TX.surf);tri()}
+    gl.uniform3fv(u.uSkyT,SKY.top);gl.uniform3fv(u.uSkyL,SKY.low);gl.uniform3fv(u.uHaze,SKY.haze);gl.uniform3fv(u.uDisc,SKY.disc);gl.uniform3fv(u.uLand,SKY.land);gl.uniform2fv(u.uSunP,SKY.sunP);gl.uniform2fv(u.uMoonP,SKY.moonP);gl.uniform1f(u.uCloud,SKY.cloud);gl.uniform1f(u.uStar,SKY.star);gl.uniform1f(u.uWind,WX.wind);gl.uniform1f(u.uTreeK,b.kind);gl.uniform1f(u.uSea,b.sea);gl.uniform1f(u.uFine,quality==='fast'||drs<0.85?0:1);gl.uniform3fv(u.uFar,b.far);gl.uniform3fv(u.uMid,b.mid);gl.uniform3fv(u.uNear,b.near);gl.uniform3fv(u.uCave,b.cave);gl.uniform4fv(u.uHill,b.hill);gl.uniform1f(u.uTree,b.tree);bindT(u.tSurf,0,TX.surf);tri()}
   const gs=Math.min(0.25,480/w),gw=Math.max(2,Math.round(w*gs)),gh=Math.max(2,Math.round(h*gs)),g2=Math.max(2,gw>>2),h2=Math.max(2,gh>>2);
   const A=target('g0',gw,gh),A2=target('g0b',gw,gh),B=target('g1',g2,h2),B2=target('g1b',g2,h2);
   {const u=draw(P.glow,A.f,gw,gh);gl.uniform2f(u.uCam,CX0,CY0);gl.uniform2f(u.uRes,gw,gh);gl.uniform1f(u.uPx,PX*gw/CSSW);bindT(u.tCell,0,TX.cell);tri()}

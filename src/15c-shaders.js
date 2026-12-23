@@ -25,7 +25,7 @@ void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-
 
 /* sky, clouds, hills and trees in the distance, and the back wall of caves. alpha: 0 sky, 1 underground */
 const FS_BG=GLSL+`
-uniform vec2 uCam,uRes,uMid2,uSunP,uMoonP;uniform float uPx,uTime,uCloud,uStar,uTree,uTreeK,uWind,uSea;uniform vec3 uSkyT,uSkyL,uHaze,uFar,uMid,uNear,uCave,uDisc,uLand;uniform vec4 uHill;uniform sampler2D tSurf;
+uniform vec2 uCam,uRes,uMid2,uSunP,uMoonP;uniform float uPx,uTime,uCloud,uStar,uTree,uTreeK,uWind,uSea,uFine;uniform vec3 uSkyT,uSkyL,uHaze,uFar,uMid,uNear,uCave,uDisc,uLand;uniform vec4 uHill;uniform sampler2D tSurf;
 out vec4 o;
 float f1(float x){return vn(vec2(x,3.5))*.6+vn(vec2(x*2.1,9.5))*.27+vn(vec2(x*4.7,21.5))*.13;}
 float hill(float x,float sd){float a=f1(x+sd),b=1.-abs(2.*f1(x*.9+sd*3.1)-1.);float v=mix(a,b*b*1.1,uHill.y);float q=v*5.;float m=(floor(q)+smoothstep(.0,.3,fract(q)))/5.;return mix(v,m,uHill.z);}
@@ -83,16 +83,16 @@ void main(){
         c*=land;c=mix(c,uHaze,clamp(dist+.30*smoothstep(.03,.34,dp),0.,.90));
         float a=smoothstep(-.0011,.0011,dp)*(k>0?1.-uSea:1.);sky=mix(sky,c,a);}
       if(woods&&p.y<top+reach){// rows of trees, far rows first
-        float fq=fr[k]>0.?(.62/sz)/fr[k]:1.;int rows=k==0?3:6;float few=1.-.85*smoothstep(.05,.16,abs(hill(X+.03,sd2)-h)*uHill.x/fr[k]*3.);
+        float fq=fr[k]>0.?(.62/sz)/fr[k]:1.;int rows=k==0?int(3.+7.*uFine):k==1?int(6.+5.*uFine):int(6.+2.*uFine);float few=1.-.85*smoothstep(.05,.16,abs(hill(X+.03,sd2)-h)*uHill.x/fr[k]*3.);
         for(int r=rows-1;r>=0;r--){}
-        for(int r=0;r<rows;r++){float f2=float(r);float base=top-f2*sz*.46-sz*.10;float hh=p.y-base;if(hh<0.||hh>sz*1.6)continue;
+        for(int r=0;r<rows;r++){float f2=float(r);float base=top-f2*sz*(.46+.03*f2)-sz*.10;float hh=p.y-base;if(hh<0.||hh>sz*1.6)continue;
           float tx=X*fq*(1.+f2*.05)+f2*3.37;float b0=floor(tx-.5);
-          for(int j=0;j<2;j++){int id=int(b0)+j;vec2 hx=hs2(ivec2(id+r*331,k*77+r));if(hx.y>(.25+uTree*.9)*few)continue;float th=sz*(.72+.62*hx.x);float cx=float(id)+.5+(hx.y-.5)*.7;
+          for(int j=0;j<2;j++){int id=int(b0)+j;vec2 hx=hs2(ivec2(id+r*331,k*77+r));float glade=smoothstep(.30,.46,vn(vec2(float(id)*.11+fk*9.,f2*.45+3.)));if(hx.y>(.25+uTree*.9)*few*(f2<1.?1.:.25+.9*glade))continue;float th=sz*(.72+.62*hx.x);float cx=float(id)+.5+(hx.y-.5)*.7;
             float wd=(uTreeK<.5?.62:uTreeK<1.5?.95:.8)*(.8+.4*hx.y);vec2 tq=vec2((tx-cx)/wd,hh/th);if(abs(tq.x)>1.15||tq.y>1.3)continue;
             vec2 t=tree(tq,hx.x,clamp(.0016/sz,.02,.25));if(t.x<=0.)continue;vec3 c=cl[k]*(.70+.42*hs(ivec2(id*7+r,k+9)))*t.y;
             if(uHill.w>.5)c=mix(c,vec3(.90,.95,1.),smoothstep(.55,1.05,t.y)*.42);
             c*=land;c=mix(c,uHaze,clamp(dist*(1.-f2*.04)+.10*(1.-tq.y),0.,.92));sky=mix(sky,c,t.x);}}
-        float bot=top-float(rows-1)*sz*.46-sz*.1;if(p.y<bot){vec2 fq2=vec2(X*20./fr[k],p.y*26.);float fa=fbm(fq2),fb=fbm(fq2+vec2(.16*sx,-.12));float patchy=smoothstep(.40,.60,vn(vec2(X*13./fr[k],p.y*20.+3.)));vec3 c=cl[k]*mix(.58,.90,patchy);c=mix(c,vec3(.90,.94,1.),uHill.w*(.55+.30*patchy));c*=(1.+(fa-fb)*1.7)*land;c=mix(c,uHaze,clamp(dist+.30*smoothstep(0.,.26,bot-p.y),0.,.90));sky=mix(sky,c,smoothstep(0.,sz*.2,bot-p.y));}}
+        float bot=top-float(rows-1)*sz*(.46+.03*float(rows-1))-sz*.1;if(p.y<bot){vec2 fq2=vec2(X*20./fr[k],p.y*26.);float fa=fbm(fq2),fb=fbm(fq2+vec2(.16*sx,-.12));float patchy=smoothstep(.40,.60,vn(vec2(X*13./fr[k],p.y*20.+3.)));vec3 c=cl[k]*mix(.58,.90,patchy);c=mix(c,vec3(.90,.94,1.),uHill.w*(.55+.30*patchy));float fn=vn(vec2(X*95./fr[k],p.y*120.)),fm=vn(vec2(X*210./fr[k],p.y*260.));c*=(1.+(fa-fb)*1.9)*(.86+.18*fn+.12*fm)*land;c=mix(c,uHaze,clamp(dist+.30*smoothstep(0.,.26,bot-p.y),0.,.90));sky=mix(sky,c,smoothstep(0.,sz*.2,bot-p.y));}}
       // mist lying between the ranges
       float ms=(.10+.22*vn(vec2(X*1.3+uTime*.01,p.y*9.)))*smoothstep(.16,.0,abs(p.y-(top-.12)))*(1.-.25*fk);sky=mix(sky,uHaze,ms*step(p.y,top));
     }
