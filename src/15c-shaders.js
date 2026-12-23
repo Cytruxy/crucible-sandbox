@@ -252,7 +252,10 @@ void main(){
     if(fire>.02){vec3 c=fS.rgb/max(fS.a,.001);col+=c*fire*.16*(1.-smoothstep(.3,.9,sS)*.5);}
   }}
   if(uSprOn>.5){vec4 sp=texture(tSpr,uv);vec2 off=vec2(-ld.x,ld.y)*1.6*uPx/uRes;float sh=texture(tSpr,uv-off).a;col*=1.-.26*sh*(1.-sp.a)*mix(.35,1.,bg.a);
-    if(sp.a>.003){vec3 lit=uFlat>.5?vec3(1.):max(Lm,vec3(.30));vec3 s=sp.rgb*lit;s=mix(s,s*(wetC*1.6+.18)+wetC*.22*sp.a,wet*.62);col=col*(1.-sp.a)+s;}}
+    if(sp.a>.003){vec3 lit=uFlat>.5?vec3(1.):max(Lm,vec3(.30));vec3 s=sp.rgb*lit;
+      // round the flat shapes off: bright towards the light, dark on the far side, in a thin and a wide band
+      if(uFlat<.5){vec2 tl=vec2(ld.x,-ld.y)*uPx/uRes;float n1=1.-texture(tSpr,uv+tl*.55).a,n2=1.-texture(tSpr,uv+tl*2.6).a,f1=1.-texture(tSpr,uv-tl*.55).a,f2=1.-texture(tSpr,uv-tl*2.6).a;s*=1.+(n1*.42+n2*.16-f1*.26-f2*.20)*(1.-n1*f1);s*=.93+.14*vn(w*.8+sp.rg*9.);}
+      s=mix(s,s*(wetC*1.6+.18)+wetC*.22*sp.a,wet*.62);col=col*(1.-sp.a)+s;}}
   if(uFlat<.5){
     if(uFog.a>.003){float n=fbm(w*vec2(.010,.022)+vec2(uTime*.05*(1.+uWind*5.),0.));float q=uFog.a*(.55+.75*n)*(1.-bg.a*.85);col=mix(col,uFog.rgb*(.35+.65*clamp(lum(Lm),0.,1.1)),clamp(q,0.,.9));}
     col+=glow;col+=add;

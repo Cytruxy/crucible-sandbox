@@ -159,9 +159,12 @@ function drawTravel(){
   const L=typeof BIOMES==='undefined'?[]:BIOMES,here=biomeHere(),x=Math.max(0,Math.min(W-1,Math.round(VX+viewW()/2))),dep=y=>{const d=Math.round((y-surfY[x])*0.5);return d>12?d.toLocaleString()+' m':'0 m'},cy=VY+viewH()/2;
   const lv=[['Surface',surfY[x]],['Deep',Math.round(H*0.6)],['Core',H-140]];let at=0,bd=1e9;lv.forEach((v,k)=>{const d=Math.abs(v[1]-cy);if(d<bd){bd=d;at=k}});
   $('travList').innerHTML=(L.length?`<div class="grp"><h3>Biomes</h3>${L.map((b,k)=>`<button class="go${b===here?' on':''}" data-b="${k}"${b===here?' aria-current="true"':''}>${esc(b.name)}<small>${b.x1!==undefined?((b.x1-b.x0)*0.5/1000).toFixed(1)+' km wide':''}</small></button>`).join('')}</div>`:'')
-    +`<div class="grp"><h3>Straight down from here</h3>${lv.map(([n,y],k)=>`<button class="go${k===at?' on':''}" data-y="${y}">${n}<small>${dep(y)}</small></button>`).join('')}</div>`}
+    +`<div class="grp"><h3>Straight down from here</h3>${lv.map(([n,y],k)=>`<button class="go${k===at?' on':''}" data-y="${y}">${n}<small>${dep(y)}</small></button>`).join('')}</div>`
+    +(VL.length?`<div class="grp"><h3>Villages</h3>${VL.map((v,k)=>`<button class="go" data-v="${k}">${esc(v.name)}<small>${esc((BIOMES[biomeAt(v.x0+v.x1>>1)]||BIOMES.find(b=>b.id===v.b)||{name:''}).name||'')}</small></button>`).join('')}</div>`:'')}
+/* in Explore mode the miner goes along */
+function travelTo(x,y,z){const u=G.mode==='play'&&G.p1;if(u){if(u.riding){toast('Travel','Get out of the vehicle first.');return}if(u.dead)return;x=Math.max(20,Math.min(W-21,Math.round(x)));let Y=Math.min(H-20,Math.round(y));while(Y>20&&type[Y*W+x])Y--;while(Y<H-20&&!type[(Y+1)*W+x])Y++;u.x=u.ox=x+0.5;u.y=u.oy=Y;u.vx=u.vy=0}flyTo(x,y,z)}
 $('travList').addEventListener('click',e=>{const b=e.target.closest('.go');if(!b)return;
-  if(b.dataset.b!==undefined){const h=BIOMES[+b.dataset.b].home;flyTo(h[0],h[1],4)}else flyTo(VX+viewW()/2,+b.dataset.y,Math.max(PX,2));
+  if(b.dataset.b!==undefined){const h=BIOMES[+b.dataset.b].home;travelTo(h[0],h[1],4)}else if(b.dataset.v!==undefined){const v=VL[+b.dataset.v];if(v)travelTo((v.x0+v.x1)/2,v.y-14,4)}else travelTo(VX+viewW()/2,+b.dataset.y,Math.max(PX,2));
   travFly.classList.remove('open')});
 function closeOther(keep){if(keep!=='fly')closeFly();if(keep!=='selFly')selFly.classList.remove('open');if(keep!=='setFly')setFly.classList.remove('open');if(keep!=='travFly')travFly.classList.remove('open');if(keep!=='srch'){const s=document.getElementById('srchFly');if(s)s.classList.remove('open')}}
 cv.addEventListener('pointerdown',()=>closeOther(''),true);
