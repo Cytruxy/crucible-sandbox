@@ -18,7 +18,7 @@ const BDEF={
   mushroom:{name:'Mushroom vale',air:24,off:-6,bg:{skyTop:'#3b2f73',skyLow:'#e3a6c8',haze:'#d9a4cf',far:'#8f77b8',mid:'#5d4a92',near:'#35295f',cave:'#2a2138',kind:'mushroom'}},
   canyon:{name:'Red canyon',air:32,off:-70,bg:{skyTop:'#3f7fc0',skyLow:'#f6d3a8',haze:'#f3c79a',far:'#d08e68',mid:'#a65a3c',near:'#6e3323',cave:'#3a2119',kind:'canyon'}},
   desert:{name:'Golden desert',air:38,off:-16,bg:{skyTop:'#3a8fd6',skyLow:'#fbe6b4',haze:'#f8dfa6',far:'#dcb678',mid:'#bd8f50',near:'#8a6233',cave:'#3a2a1a',kind:'desert'}},
-  volcano:{name:'Volcano',air:45,off:-20,bg:{skyTop:'#2a1a24',skyLow:'#c4553a',haze:'#a8483a',far:'#6b3a3c',mid:'#43272c',near:'#241519',cave:'#24161a',kind:'volcano'}},
+  volcano:{name:'Volcano',air:45,off:-20,bg:{skyTop:'#221620',skyLow:'#b04a30',haze:'#7c3a34',far:'#553036',mid:'#3a2329',near:'#211418',cave:'#24161a',kind:'volcano'}},
 };
 const BORDER=W>=4096?['snow','forest','plains','ocean','jungle','mushroom','canyon','desert','volcano']:['snow','plains','desert'];
 const RSTRIP=[REDROCK,SANDST,REDROCK,CLAY,REDROCK,REDROCK,SANDST,LIME];
@@ -54,7 +54,7 @@ function*generate(seed){
   for(const n of BORDER){const k=bi(n),mid=(edge[k]+edge[k+1])/2,half=(edge[k+1]-edge[k])/2;
     shape.push(n==='plains'?x=>(n1(x/(210*hx),1)-0.5)*46+(n1(x/47,2)-0.5)*7
       :n==='forest'?x=>(n1(x/(150*hx),3)-0.5)*90+(n1(x/38,4)-0.5)*16
-      :n==='snow'?x=>{const r=1-Math.abs(n1(x/(105*hx),5)*2-1),q=0.55+n1(x/(260*hx),23)*0.75;return-r*r*270*q+70+(n1(x/52,6)-0.5)*44+(n1(x/13,7)-0.5)*9}
+      :n==='snow'?x=>{const r=1-Math.abs(n1(x/(105*hx),5)*2-1),q=0.55+n1(x/(260*hx),23)*0.75;const c=1-Math.abs(n1(x/31,25)*2-1),e=1-Math.abs(n1(x/12,26)*2-1);return-r*r*250*q+66+(n1(x/52,6)-0.5)*40-(c*c*26+e*e*11)*(0.35+r*0.9)+(n1(x/5,7)-0.5)*4}
       :n==='ocean'?x=>{const u=clamp(Math.abs(x-mid)/(half*0.98),0,1);const d=1-u*u*u;return 70+Math.max(-10,(330*d-40))+(n1(x/(90*hx),8)-0.5)*70*d+(n1(x/29,9)-0.5)*14*d}
       :n==='jungle'?x=>(n1(x/(120*hx),10)-0.5)*110+(n1(x/33,11)-0.5)*20
       :n==='mushroom'?x=>(n1(x/(180*hx),12)-0.5)*70+(n1(x/60,13)-0.5)*14
@@ -159,7 +159,7 @@ function*generate(seed){
     [DIAMOND,0.72,1,9,7,1.1,0.6],[RUBY,0.5,0.95,9,7,1.2,0.6],[EMERALD,0.4,0.85,9,7,1.2,0.6]];
   for(const [t,d0,d1,per,len,rad,den] of ORE){const cnt=Math.round(per*area);
     for(let q=0;q<cnt;q++){let x=ri(8,W-9);const s=sf[x],h=BED-s;let y=s+h*(d0+(d1-d0)*rng());let a=rng()*6.283;const n=Math.max(2,len*(0.5+rng())/rad*0.5|0),r=rad*(0.7+rng()*0.6);let px=x,py=y;
-      for(let k=0;k<n;k++){disc(px|0,py|0,r*(0.7+0.3*Math.sin(k*1.7)),(X,Y)=>{if(isRock[at(X,Y)]&&rng()<den)setT(X,Y,t)});a+=(rng()-0.5)*1.1;px+=Math.cos(a)*r*1.3;py+=Math.sin(a)*r*0.9}
+      for(let k=0;k<n;k++){disc(px|0,py|0,r*(0.7+0.3*Math.sin(k*1.7)),(X,Y)=>{if(isRock[at(X,Y)]&&DT[((Y*2&127)<<7)|(X*2&127)]>0.36-den)setT(X,Y,t)});a+=(rng()-0.5)*1.1;px+=Math.cos(a)*r*1.3;py+=Math.sin(a)*r*0.9}
       if((q&63)===63)yield}
     genDone+=0.004;yield}
   if(B_VOL>=0)for(let q=0;q<26;q++){const x=ri(edge[B_VOL]+20,edge[B_VOL+1]-20),y=sf[x]+ri(14,220);disc(x,y,rf(2,4.5),(X,Y)=>{if(isRock[at(X,Y)]&&rng()<0.7)setT(X,Y,ES('S'))})}
@@ -266,6 +266,15 @@ function*generate(seed){
     else if(n==='canyon'){if(r<0.006&&okTree(x,12)){if(rng()<0.5)cactus(x,ri(18,34));else oak(x,ri(36,52),DTURF);take(x,12)}else if(r<0.02&&okTree(x,3))bush(x,DTURF)}
     else if(n==='ocean'){const y=sf[x];if(y<SEA-2){if(r<0.03&&okTree(x,14)){palm(x,ri(44,70));take(x,14)}}else if(y>SEA+20){const q=rng();if(r<0.05){for(let k=1,h=Math.min(y-SEA-6,ri(14,70));k<h;k++)setT(x+Math.round(Math.sin(k*0.16+x)*1.6),y-k,WEED);for(let k=0;k<3;k++)setT(x,y+k,SANDST)}else if(r<0.066){const t=q<0.5?CORALR:CORALY;for(let j=0;j<6;j++)limb(x,y+3,x+ri(-9,9),y-ri(5,16),2.4,1.4,t);const cap=(X,Y)=>{if(at(X,Y)===SALTW)setT(X,Y,t)};disc(x,y,2.5,cap)}}}
     if((x&63)===63)yield}
+  // islands in the sky, each with the ground and the trees of the land below it
+  for(let q=0,n=W>=8192?11:3,G2=[];q<n*6&&G2.length<n;q++){const x=ri(260,W-261),k=biomeOf[x],id=BORDER[k];if(id==='ocean'||id==='volcano'||G2.some(v=>Math.abs(v-x)<420)||Math.abs(x-spx)<260)continue;
+    const w=ri(34,88),T=TOP[k],tp=T[0]===SAND?DTURF:T[0]===REDROCK?DTURF:T[0],so=T[1]===SANDST||T[1]===REDROCK?SOIL:T[1];let lo=H;for(let j=-w;j<=w;j+=4)lo=Math.min(lo,sf[x+j]);const y=lo-ri(150,230);if(y<70)continue;G2.push(x);
+    const keep=[];for(let j=-w;j<=w;j++){const u=Math.abs(j)/w,X=x+j,t0=Math.round(y+(n1(X/23,40)-0.5)*9+u*u*u*7),d=Math.pow(1-u*u,0.7)*w*0.52*(0.55+n1(X/11,41)*0.75)+(n1(X/4,42)>0.8?5:0);keep.push(sf[X]);
+      for(let v=0;v<d;v++)setT(X,t0+v,v<3?tp:v<4+d*0.28?so:DT[((t0+v&127)<<7)|(X&127)]>0.33?GRANITE:T[3]);sf[X]=d>=5?t0:H-9}
+    const L=ri(3,6);for(let k2=0;k2<L;k2++){const X=x+ri(-w*0.7|0,w*0.7|0);if(sf[X]>y+20||cAmb[(y>>CB)*CW+(X>>CB)]<-90)continue;if(id==='snow')pine(X,ri(30,52),true);else if(id==='forest')pine(X,ri(34,60),false);else if(id==='jungle')jungleT(X,ri(44,70));else if(id==='mushroom')shroom(X,ri(24,44),k2&1?MCAPR:MCAPV);else oak(X,ri(34,54),k2&1?LV_BLOS:LV_OAK,LV_OAK)}
+    for(let k2=0;k2<9;k2++){const X=x+ri(-w*0.8|0,w*0.8|0);let Y=y;while(Y<y+w&&at(X,Y)!==0)Y++;if(Y>y+6&&id!=='snow')for(let v=ri(6,26);v>0&&at(X,Y)===0;v--,Y++)setT(X,Y,LV_JUN)}
+    disc(x+ri(-w*0.3|0,w*0.3|0),y+w*0.26|0,rf(2,3.6),(X,Y)=>{if(isRock[at(X,Y)])setT(X,Y,[DIAMOND,RUBY,EMERALD][q%3])});
+    for(let j=-w;j<=w;j++)sf[x+j]=keep[j+w];yield}
   // coral, weed and wood were allowed to replace only air or water; limbs of coral need the water case
   if(B_OC>=0){for(let q=0,n=W>=8192?5:3;q<n;q++){const x=ri(edge[B_OC]+BL*2|0,edge[B_OC+1]-BL*2|0);if(sf[x]<SEA+60)continue;disc(x,sf[x]-2,rf(5,10),(X,Y)=>{if(at(X,Y)===SALTW)setT(X,Y,rng()<0.5?CORALR:CORALY)})}}
   genDone=0.96;yield;
