@@ -205,14 +205,23 @@ setMode=function(m,seed){const plain=arguments.length<2;
 
 /* ---- files ---- */
 const SV_MAGIC='CRUCIBLE1\n';
-function svDownload(meta,buf){const j=new TextEncoder().encode(JSON.stringify(meta)),n=new Uint8Array(4);new DataView(n.buffer).setUint32(0,j.length,true);
-  const u=URL.createObjectURL(new Blob([SV_MAGIC,n,j,buf],{type:'application/octet-stream'})),a=document.createElement('a');a.href=u;a.download=(meta.name||'world').replace(/[^\p{L}\p{N} _-]+/gu,'').trim()+'.crucible';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
+/* inside Claude a page hands files over through this, and only in common formats: there a world leaves as .json */
+let svHost=null;try{if(window.claude&&typeof claude.use==='function')claude.use('downloads').then(d=>{svHost=d}).catch(()=>{})}catch(e){}
+const svFile=m=>(m.name||'world').replace(/[^\p{L}\p{N} _-]+/gu,'').trim()||'world';
+function svB64(buf){const b=new Uint8Array(buf);let s='';for(let k=0;k<b.length;k+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(k,k+0x8000));return btoa(s)}
+function svDownload(meta,buf){
+  if(svHost){svHost.save({filename:svFile(meta)+'.json',data:new Blob([JSON.stringify({crucible:1,meta,data:svB64(buf)})],{type:'application/json'})}).then(()=>toast('World exported',meta.name||'')).catch(e=>{if(e&&e.code!=='declined')toast('Not exported',e.code==='rate_limited'?'Wait a moment, then try again.':'This view cannot save files. Open the game in a browser.')});return}
+  const j=new TextEncoder().encode(JSON.stringify(meta)),n=new Uint8Array(4);new DataView(n.buffer).setUint32(0,j.length,true);
+  const u=URL.createObjectURL(new Blob([SV_MAGIC,n,j,buf],{type:'application/octet-stream'})),a=document.createElement('a');a.href=u;a.download=svFile(meta)+'.crucible';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 async function svExport(sid){try{
     if(sid){const [m,b]=await Promise.all([svTx('readonly',m=>m.get(sid)),svTx('readonly',(m,d)=>d.get(sid))]);svDownload(m,b);return}
     if(!svOk()){toast('Not exported',war.on?'A Warzone battle cannot be saved.':'The world is still being built.');return}
     const Q=svSnap({id:'file',name:SV.name||svPlace()[0]}),z=await svZip(Q.parts);Q.meta.gz=!!z;const b=z||await new Blob(Q.parts).arrayBuffer();Q.meta.bytes=b.byteLength;svDownload(Q.meta,b)}
   catch(e){toast('Not exported',svWhy(e))}}
-async function svImport(file){try{const b=await file.arrayBuffer(),t=new TextDecoder().decode(new Uint8Array(b,0,Math.min(10,b.byteLength)));if(t!==SV_MAGIC)throw new Error('That is not a Crucible world.');
+async function svImport(file){try{let b=await file.arrayBuffer();
+    if(new Uint8Array(b,0,Math.min(1,b.byteLength))[0]===123){let J=null;try{J=JSON.parse(new TextDecoder().decode(b))}catch(e){}if(!J||J.crucible!==1||!J.meta||typeof J.data!=='string')throw new Error('That is not a Crucible world.');
+      const raw=atob(J.data),d=new Uint8Array(raw.length);for(let k=0;k<raw.length;k++)d[k]=raw.charCodeAt(k);const h=new TextEncoder().encode(JSON.stringify(J.meta)),n=new Uint8Array(4);new DataView(n.buffer).setUint32(0,h.length,true);b=await new Blob([SV_MAGIC,n,h,d]).arrayBuffer()}
+    const t=new TextDecoder().decode(new Uint8Array(b,0,Math.min(10,b.byteLength)));if(t!==SV_MAGIC)throw new Error('That is not a Crucible world.');
     const n=new DataView(b).getUint32(10,true),m=JSON.parse(new TextDecoder().decode(new Uint8Array(b,14,n))),data=b.slice(14+n);if(!WORLDS[m.size])throw new Error('That world has a size this version does not know.');
     const R=svOpen(m.gz?await svZip([data],true):data);m.id='w'+Date.now().toString(36);m.auto=false;m.name=String(m.name||'Imported world').slice(0,60);m.time=Date.now();m.bytes=data.byteLength;if(typeof m.thumb!=='string'||!/^data:image\/(webp|png|jpeg);base64,[\w+/=]*$/.test(m.thumb))m.thumb='';m.biome=String(m.biome||'').slice(0,40);m.depth=+m.depth||0;
     try{await svTx('readwrite',(s,d)=>{d.put(data,m.id);return s.put(m)});toast('World imported',m.name);svRefresh()}
@@ -228,7 +237,7 @@ function svRefresh(){return svList().then(()=>{if(panelOn==='worlds')drawPanel()
 function svRow(s){const me=s.id===SV.cur;return`<li class="sv-row${me?' on':''}" data-id="${esc(s.id)}">${s.thumb?`<img src="${esc(s.thumb)}" alt="" width="104" height="39">`:'<i></i>'}<div class="sv-t">${svEdit===s.id?`<input class="txt" maxlength="60" value="${esc(s.name)}" aria-label="Name of this world">`:`<b>${esc(s.auto?(s.id===svAutoId()?'Autosave':'Autosave, the world before'):s.name)}</b>`}<span>${esc(s.biome)}${s.depth>12?', '+(+s.depth).toLocaleString()+' m deep':''}</span><span>${SV_SIZES[s.size]||''} · ${svSize(s.bytes)} · ${svWhen(s.time)}</span></div><div class="sv-b"><button class="btn sm" data-a="load">Load</button>${s.auto?'':'<button class="btn sm" data-a="name">'+(svEdit===s.id?'Done':'Rename')+'</button>'}<button class="btn sm" data-a="out">Export</button><button class="btn sm" data-a="del">Delete</button></div></li>`}
 defPanel('worlds','Worlds',b=>{const bad=war.on?'A Warzone battle cannot be saved. Your world comes back when you leave it.':'';
   const named=SV.list.filter(s=>!s.auto),auto=SV.list.filter(s=>s.auto);
-  b.innerHTML=`<div class="sv-top"><button class="btn" data-a="save"${bad?' disabled':''}>${SV.cur?'Save':'Save this world'}</button><button class="btn" data-a="as"${bad?' disabled':''}>Save as new</button><button class="btn" data-a="outnow"${bad?' disabled':''}>Export</button><button class="btn" data-a="in">Import</button><input type="file" accept=".crucible" hidden></div>
+  b.innerHTML=`<div class="sv-top"><button class="btn" data-a="save"${bad?' disabled':''}>${SV.cur?'Save':'Save this world'}</button><button class="btn" data-a="as"${bad?' disabled':''}>Save as new</button><button class="btn" data-a="outnow"${bad?' disabled':''}>Export</button><button class="btn" data-a="in">Import</button><input type="file" accept=".crucible,.json" hidden></div>
     <p class="sv-note">${esc(SV.why||bad||(SV.cur?`Playing ${SV.name}. `:'')+'The world saves itself every two minutes and when you leave the page.')}</p>
     ${named.length?`<ul class="sv-list">${named.map(svRow).join('')}</ul>`:SV.why?'':'<p class="sv-none">No saved worlds yet</p>'}
     ${auto.length?`<h3 class="sv-h">Autosaves</h3><ul class="sv-list">${auto.map(svRow).join('')}</ul>`:''}`;
