@@ -403,24 +403,24 @@ function updateCell(i,x,y,t){
 }
 /* heat moves between touching cells, in awake chunks only. A strong flow keeps a chunk awake and wakes its neighbour. */
 function heatPair(i,j){const ti=type[i],tj=type[j],dT=temp[j]-temp[i];if(dT<0.05&&dT>-0.05)return 0;const ci=mCap[ti],cj=mCap[tj],q=dT*mK[ti]*mK[tj]*2*ci*cj/(ci+cj);temp[i]+=q/ci;temp[j]-=q/cj;return (dT>10||dT<-10)&&(q>0.5||q<-0.5)?1:0}
-function heatPass(){
-  for(let c=0;c<NC;c++){if(!cT[c])continue;
-    const cx=c&(CW-1),cy=c>>CWB,x0=cx<<CB,y0=cy<<CB,amb=cAmb[c],y1=y0+CS;let hot=0;
-    for(let y=y0;y<y1;y++){let i=(y<<WB)+x0;const lastRow=y===H-1;
+function heatPass(){for(let c=0;c<NC;c++)if(cT[c])heatChunk(c)}
+function heatRow(i,down,amb){let hot=0;
       for(let k=0;k<CS;k++,i++){const ti=type[i];
         if(elec[i])elec[i]=elec[i]>2?elec[i]-2:0;if(ecool[i])ecool[i]=ecool[i]>2?ecool[i]-2:0;
         let Ti=temp[i];const ki=mK[ti],ci=mCap[ti];
         if(k<CM){const j=i+1,tj=type[j],dT=temp[j]-Ti;if(dT>0.05||dT<-0.05){const cj=mCap[tj],q=dT*ki*mK[tj]*2*ci*cj/(ci+cj);Ti+=q/ci;temp[j]-=q/cj;if((q>0.5||q<-0.5)&&(dT>10||dT<-10))hot=1}}
-        if(y<y1-1){const j=i+W,tj=type[j],dT=temp[j]-Ti;if(dT>0.05||dT<-0.05){const cj=mCap[tj],q=dT*ki*mK[tj]*2*ci*cj/(ci+cj);Ti+=q/ci;temp[j]-=q/cj;if((q>0.5||q<-0.5)&&(dT>10||dT<-10))hot=1}}
+        if(down){const j=i+W,tj=type[j],dT=temp[j]-Ti;if(dT>0.05||dT<-0.05){const cj=mCap[tj],q=dT*ki*mK[tj]*2*ci*cj/(ci+cj);Ti+=q/ci;temp[j]-=q/cj;if((q>0.5||q<-0.5)&&(dT>10||dT<-10))hot=1}}
         if(ti===0)Ti+=(amb-Ti)*0.024;else if(Ti>900)Ti-=(Ti-amb)*0.0008;
         temp[i]=Ti<-273?-273:Ti;
-      }}
+      }return hot}
+function heatChunk(c){
+    const cx=c&(CW-1),cy=c>>CWB,x0=cx<<CB,y0=cy<<CB,amb=cAmb[c],y1=y0+CS;let hot=0;
+    for(let y=y0;y<y1;y++)hot|=heatRow((y<<WB)+x0,y<y1-1,amb);
     if(hot&&cT[c]<10)cT[c]=10;
     // borders: right and bottom always, left and top only when that neighbour is asleep and will not do it
     if(cx<CW-1){let h=0;for(let y=y0,i=(y0<<WB)+x0+CM;y<y1;y++,i+=W)h|=heatPair(i,i+1);if(h&&cT[c+1]<10)softWake(c+1)}
     if(cy<CH-1){let h=0;for(let k=0,i=((y1-1)<<WB)+x0;k<CS;k++,i++)h|=heatPair(i,i+W);if(h&&cT[c+CW]<10)softWake(c+CW)}
     if(cx>0&&!cT[c-1]){let h=0;for(let y=y0,i=(y0<<WB)+x0;y<y1;y++,i+=W)h|=heatPair(i-1,i);if(h)softWake(c-1)}
     if(cy>0&&!cT[c-CW]){let h=0;for(let k=0,i=(y0<<WB)+x0;k<CS;k++,i++)h|=heatPair(i-W,i);if(h)softWake(c-CW)}
-  }
 }
 function softWake(c){if(cGen[c]!==uGen)saveChunk(c);cT[c]=10;cUsed[c]=1}
