@@ -32,7 +32,7 @@ const RECOL={'Sand':'#e3c07a','Dirt':'#5f3c20','Stone':'#7c7872','Water':'#1f6cb
  'Glass':'#bfe3ea','Ash':'#8f8a86','Smoke':'#4a4644','Steam':'#e4ebf3','Gunpowder':'#2d2b2a','Acid':'#7dff3a','Plant':'#3aa63c','Seed':'#b58a4a','Rust':'#9c4320','Salt':'#f7f5ef'};
 const vivDone=new Uint8Array(MAXM),isMet=new Uint8Array(MAXM),isOpaq=new Uint8Array(MAXM),KIND=new Uint8Array(MAXM);const gCol=new Uint32Array(MAXM),SUB=new Uint8Array(MAXM);
 /* surface type of a material, see 15c-shaders.js */
-const SUBRX=[[/snow/i,1,2],[/^(dirt|soil|clay|peat|jungle mud|permafrost|compost|mud)/i,1,1],[/^sand$/i,1,0],[/turf|dry grass|mycelium/i,7,1],[/planks|board|platform|scaffold|crate|ladder|door/i,3,2],[/brick/i,3,1],[/^wood$|bark|log|trunk/i,2,1],[/(^|\s)(ice|glass|quartz|diamond|ruby|sapphire|emerald|amethyst|topaz|opal)|crystal|gem|obsidian/i,2,2],[/mushroom cap|glowcap|blossom|coral/i,7,2],[/mushroom stem|cactus|bamboo|vine/i,7,3],[/leaves|needles/i,7,0]];
+const SUBRX=[[/snow/i,1,2],[/^(dirt|soil|clay|peat|jungle mud|permafrost|compost|mud)/i,1,1],[/^sand$/i,1,0],[/turf|dry grass|mycelium/i,7,1],[/planks|board|platform|scaffold|crate|ladder|door/i,3,2],[/brick/i,3,1],[/^wood$|bark|log|trunk/i,2,1],[/(^|\s)(ice|glass|quartz|diamond|ruby|sapphire|emerald|amethyst|topaz|opal)|crystal|gem|obsidian/i,2,2],[/mushroom cap|glowcap|blossom|coral/i,7,2],[/mushroom stem|cactus|bamboo|vine|weed|kelp|reed/i,7,3],[/leaves|needles/i,7,0]];
 function surfOf(t,k){const o=M[t],n=o.name,ms=mState[t],pl=mPlant[t];
   if(k===4){if(o.glow>0.2||mGlowCol[t])return 3;return /lava|molten|magma/i.test(n)?2:/water|alcohol|ethanol|vinegar|coolant/i.test(n)?0:/oil|mud|tar|blood|honey|mercury|slime|nitro/i.test(n)?1:0}
   if(pl===PL_TRUNK||pl===PL_ROOT)return 3;if(pl===PL_STEM)return 3;if(pl===PL_FLOWER)return 2;if(pl===PL_GRASS)return 1;
@@ -55,12 +55,13 @@ for(let t=0;t<M.length;t++)vivid(t);
 
 
 /* ---- light grid ---- */
+let LCAP=52000; // most texels the light grid may have
 const LG=4,LW=W/LG,LH=H/LG,LC=CS/LG,lOcc=new Uint8Array(LW*LH),lEm=new Uint8Array(LW*LH*3),LT=512;
 const lBuf=new Uint8Array(LT*LT*4),lR=new Float32Array(LT*LT),lG_=new Float32Array(LT*LT),lB=new Float32Array(LT*LT),lA=new Float32Array(LT*LT),lV=new Float32Array(LT*LT),sBuf=new Uint8Array(LT*LT*2);
 let lX=0,lY=0,lS=1,lWn=1,lHn=1;
 function solveLight(){
   const vx0=Math.max(0,Math.floor(VX/LG)-28),vy0=Math.max(0,Math.floor(VY/LG)-28),vx1=Math.min(LW,Math.ceil((VX+viewW())/LG)+28),vy1=Math.min(LH,Math.ceil((VY+viewH())/LG)+28);
-  let s=1;while((vx1-vx0)/s>LT-1||(vy1-vy0)/s>LT-1||(vx1-vx0)*(vy1-vy0)/(s*s)>70000)s*=2;
+  let s=1;while((vx1-vx0)/s>LT-1||(vy1-vy0)/s>LT-1||(vx1-vx0)*(vy1-vy0)/(s*s)>LCAP)s*=2;
   const X0=Math.floor(vx0/s),Y0=Math.floor(vy0/s),w=Math.min(LT,Math.ceil(vx1/s)-X0),h=Math.min(LT,Math.ceil(vy1/s)-Y0),ss=s*s;
   const air=Math.pow(0.945,s),sol=Math.pow(0.80,s);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){let oc=0,r=0,g=0,b=0;
@@ -133,7 +134,7 @@ function colorChunk(c){
           if(on&&bh===B_ENG)c0=mix(c0,ENGHOT,0.22)}
         if(elec[i]&&!safeMode){c0=SPARK;e=31}
         e=e>31?31:e|0;cb[o]=tex(c0,kd|(e>>2)|(SUB[t]<<3));
-        ocN[(r>>2)*LC+(k>>2)]+=st===LIQUID?5:kd===K_PLANT&&SUB[t]!==1?7:16;
+        ocN[(r>>2)*LC+(k>>2)]+=st===LIQUID?3:kd===K_PLANT&&SUB[t]!==1?7:16;
       }
       if(e>0&&kd!==K_GAS){const l=(r>>2)*LC+(k>>2),w=e*(kd===K_FIRE?0.0023:0.0032);emR[l]+=(c0&255)*w;emG[l]+=((c0>>8)&255)*w;emB[l]+=((c0>>16)&255)*w;emi=1}
     }}

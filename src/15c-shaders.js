@@ -215,7 +215,7 @@ void main(){
         else{
           float t1=vn(w*vec2(.30,.46)+vec2(uTime*.55,uTime*.21)),t2=vn(w*vec2(.36,.52)-vec2(uTime*.42,-uTime*.30)+5.);float ca=pow(1.-abs(t1-t2),14.)*exp(-ds*.05);
           vec2 rf=vec2(sin(w.y*.6+uTime*1.7),cos(w.x*.5+uTime*1.4))*.0028;vec3 back=texture(tBg,uv+rf).rgb*mix(vec3(1.),A*.75+L*.62,bg.a);
-          float clr=ls==0?1.:ls==3?.6:.12;float deep=smoothstep(0.,18.,ds);q=mix(cL*Lm*(1.08-.30*deep*clr+.05*t1),back*(cL*1.25+.18),(.40-.22*deep)*clr);
+          float clr=ls==0?1.:ls==3?.6:.12;float deep=smoothstep(0.,18.,ds);q=mix(cL*Lm*(1.08-.30*deep*clr+.05*t1),back*(cL*1.25+.18),(.40-.38*deep)*clr);float sf=vn(vec2((w.x-w.y*uSunD.x/min(uSunD.y,-.3)*.9)*.055+uTime*.03,uTime*.11));q+=(cL+.10)*uSunC*L*smoothstep(.45,.95,sf)*.42*clr*smoothstep(0.,6.,ds);
           q+=(cL*.8+.12)*ca*(.34*S.r+.10*lum(L))*clr*lum(uSunC+.25);
           q+=cL*lE*(.75+.5*t1);
           // the sky, mirrored near the surface
@@ -240,11 +240,11 @@ void main(){
       // each material breaks its own outline a little
       float jag=kn==7?(sb==0?.30*(vn(w*1.7+vec2(uTime*.5*uWind,0.))-.5):sb==1?.10*(vn(vec2(w.x*3.,w.y))-.5):0.):kn==2&&sb==0?.16*(vn(w*.9)-.5):kn==1&&sb!=2?.12*(vn(w*2.2)-.5):0.;
       float th=.43+jag*(uFlat>.5?0.:1.),a=smoothstep(th-aa,th+aa,sS);
-      if(a>0.){vec3 c=cS/ws;float e2=es/ws;
+      if(a>0.){vec3 c=cS/ws;float e2=es/ws*(kn==2&&sb==2?.55:1.);
         if(uFlat<.5){
           c=skin(c,kn,sb,w,ld,Lm,uDet);
           float rim=smoothstep(.99,.50,sS);vec2 nr=-gr/max(length(gr),.05);float lit=dot(nr,ld);
-          c*=1.+rim*(lit>0.?lit*.52:lit*.44);c+=c*pow(rim,3.)*max(0.,lit)*.35*Lm;
+          c*=1.+rim*(lit>0.?lit*.34:lit*.44);c+=c*smoothstep(.43,.60,sS)*smoothstep(.96,.60,sS)*max(0.,lit)*.42*Lm;
           c=c*mix(Lm,min(Lm,vec3(.55)),clamp(e2*1.3,0.,1.))+c*e2*(1.05+.22*sin(uTime*5.+w.x*.7+w.y*.4)*step(.3,e2)*uGlow);
           if(kn==2&&sb==2)c=mix(c,c*.6+col*.6,.22);
         }

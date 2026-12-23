@@ -72,7 +72,7 @@ function*generate(seed){
   const ponds=[];
   for(const n of ['plains','forest','jungle','mushroom','snow']){const k=bi(n);if(k<0)continue;const cnt=W>=8192?2:1;
     for(let q=0;q<cnt;q++){const w=ri(26,58)*(W>=4096?1:0.6)|0,cx=ri(edge[k]+BL+w+10|0,edge[k+1]-BL-w-10|0);if(n==='plains'&&Math.abs(cx-(edge[k]+edge[k+1])/2)<w+90)continue;
-      const L=Math.max(sf[cx-w],sf[cx+w])+2;if(Math.abs(sf[cx-w]-sf[cx+w])>14||ponds.some(p=>Math.abs(p[0]-cx)<p[2]+w+50))continue;for(let x=cx-w+1;x<cx+w;x++){const u=(x-cx)/w;sf[x]=Math.max(Math.min(sf[x],L-1),L-3+Math.round((1-u*u)*(12+w*0.35)))}ponds.push([cx,L,w])}}
+      const L=Math.max(sf[cx-w],sf[cx+w])+2;if(Math.abs(sf[cx-w]-sf[cx+w])>14||ponds.some(p=>Math.abs(p[0]-cx)<p[2]+w+50))continue;for(let x=cx-w+1;x<cx+w;x++){const u=(x-cx)/w;sf[x]=Math.max(Math.min(sf[x],L-1),L-3+Math.round((1-u*u)*(12+w*0.35)))}for(let k=0;k<34;k++){const f=sm(1-k/34);for(const x of [cx-w-k,cx+w+k])if(x>0&&x<W)sf[x]=Math.round(sf[x]*(1-f)+(L-2)*f)}ponds.push([cx,L,w])}}
   // volcano crater and the wide flat rim around it
   let vol=null;if(B_VOL>=0){const c=(edge[B_VOL]+edge[B_VOL+1])>>1,cr=Math.min(46,bw*0.08)|0;const rim=Math.min(sf[c-cr],sf[c+cr])-3;
     for(let k=0;k<cr*2.2;k++)for(const x of [c-k,c+k]){const u=k/cr;sf[x]=u<0.74?Math.round(rim+(1-(u/0.74)*(u/0.74))*cr*0.9):u<=1?rim-4+Math.round(Math.abs(u-0.87)*14):Math.min(sf[x],Math.round(rim-2+(k-cr)*0.95))}
